@@ -1,0 +1,45 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str | None = None
+    qdrant_collection: str = "ask-summit-2026"
+
+    four_geeks_api_key: str = Field(default="", repr=False)
+    four_geeks_models_url: str = "https://llm.4geeks.ai/v1/models"
+
+    embedding_url: str = "https://llm.4geeks.ai/v1/embeddings"
+    embedding_model: str = (
+        "downtown-miami/openrouter/perplexity/pplx-embed-v1-0.6b"
+    )
+
+    generation_url: str = "https://llm.4geeks.ai/v1/chat/completions"
+    generation_model: str = (
+        "downtown-miami/openrouter/deepseek/deepseek-v4-flash"
+    )
+    embedding_vector_size: int = Field(default=1024, gt=0)
+    provider_timeout_seconds: float = Field(default=45.0, gt=0)
+
+    retrieval_k: int = Field(default=5, ge=1, le=20)
+    retrieval_min_score: float = Field(default=0.55, ge=-1, le=1)
+    rag_debug: bool = False
+
+    knowledge_base_path: Path = Path("data/knowledge-base")
+
+    @model_validator(mode="after")
+    def models_must_be_different(self) -> "Settings":
+        if self.embedding_model == self.generation_model:
+            raise ValueError("Embedding and generation model IDs must be different")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
