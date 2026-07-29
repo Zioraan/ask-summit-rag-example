@@ -34,10 +34,22 @@ class Citation(BaseModel):
     section: str
 
 
+class RetrievalHit(BaseModel):
+    """Safe debug payload for retrieved evidence (no vectors or SDK objects)."""
+
+    document: str
+    section: str
+    score: float
+    version: int
+    effective_date: date
+    text: str
+
+
 class Answer(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
     grounded: bool
+    retrieval: list[RetrievalHit] | None = None
 
 
 class AskRequest(BaseModel):

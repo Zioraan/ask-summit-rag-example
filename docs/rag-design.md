@@ -50,9 +50,9 @@ Document after implementation:
 - Vector dimension: `1024`
 - Generation model: `downtown-miami/openrouter/deepseek/deepseek-v4-flash`
 - Distance metric: cosine
-- Minimum score: 0.55 initial value
-- Text normalization:
-- Chunk count:
+- Minimum score: `0.35` (tuned against `data/evaluation/questions.json`)
+- Text normalization: strip empty embed input; otherwise pass chunk/question text as stored
+- Chunk count: 23 from 12 documents (heading-aware merge)
 
 Both 4Geeks endpoints use `FOUR_GEEKS_API_KEY`. The key is loaded from `.env`
 and must never be logged or included in debugging output. A credential-safe
@@ -89,12 +89,24 @@ The generation prompt should state:
 
 ## Threshold tuning
 
-Begin at `0.55`, then test against `data/evaluation/questions.json`.
+Began at `0.55`. Against `data/evaluation/questions.json`, that threshold hit
+5/7 answerable expected sources because some grounded questions scored in the
+0.38–0.51 band.
 
-Tune for:
+Chose `0.35` after comparing:
 
-- High recall on answerable questions
-- Reliable abstention for childcare and other unsupported questions
-- Avoiding superficially similar but irrelevant schedule chunks
+- `0.55` → 71% expected-source hit rate
+- `0.45` → 86%
+- `0.35` → 100%
 
-Record the final threshold and evidence for the choice here.
+At `0.35`, unsupported height questions still return empty context. Childcare
+may retrieve the FAQ excerpt that explicitly says childcare is unspecified; the
+generator must still abstain rather than invent availability.
+
+Vague questions such as “What is this event about?” often scored only ~0.15–0.28
+against overview chunks. Retrieval now prefixes `Ask Summit 2026 conference:`
+when the question does not already name the event, which lifts those scores
+above the 0.35 threshold without lowering the floor for noise. Reranking uses
+similarity first, with a mild priority boost so day-of updates can still beat
+slightly higher-scoring older schedule rows.
+

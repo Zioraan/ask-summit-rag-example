@@ -1,0 +1,42 @@
+# Ask Summit RAG — Progress
+
+## Completed
+
+### Phase 0 — Preflight
+- Credential-safe `scripts/preflight.py`; Docker/Qdrant; online probes (1024-dim embed)
+- Bootstrapped `memory-bank/`, `insights.md`, `progress.md`, `project-structure.md`
+
+### Phase 1 — Load and chunk
+- `load_documents` / `chunk_documents` for 12 Markdown sources → 23 semantic chunks
+
+### Phase 2 — 4Geeks HTTP client
+- `embed_text` / `generate_chat` via `httpx` with validation and 429 retries
+- Process-layer `embed()` delegates to the client
+
+### Phase 3 — Clear-and-reload indexing
+- `get_qdrant_client` + idempotent `setup()` (23 points verified twice)
+
+### Phase 4 — Retrieval
+- `retrieve()` with score filter, `RetrievedChunk` mapping, priority/recency ordering
+
+### Phase 5 — Generation
+- Grounded prompts; `generate_answer`; abstention on empty context; `query` orchestration
+
+### Phase 6 — API and CLI
+- `/ask` error mapping; CLI `index` / `ask` / `evaluate`; API unit tests
+
+### Phase 7 — Evaluation and runbooks
+- Evaluation regression tests; `RETRIEVAL_MIN_SCORE=0.35` (100% expected-source hit on answerable set)
+- `.devcontainer` for Codespaces; README local + Codespaces runbooks
+- Updated `docs/rag-design.md` threshold notes
+
+### Phase 8 — Next.js chat UI
+- `frontend/` App Router chat with session-only history, suggestions, citations, light/dark
+- Next.js `/api/ask` proxy to FastAPI; optional retrieval drawer when `RAG_DEBUG=true`
+- `npm run build` passes
+
+## Architecture snapshot
+
+Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
+application models and generates cited answers. API/CLI/Next.js UI only adapt I/O.
+Clients own HTTP and Qdrant construction.

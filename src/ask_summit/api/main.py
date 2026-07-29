@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 
+from ask_summit.clients.four_geeks import ProviderError
 from ask_summit.models import AskRequest, AskResponse
 from ask_summit.pipeline.rag import query
 
@@ -21,5 +22,16 @@ def ask(request: AskRequest) -> AskResponse:
     if not question:
         raise HTTPException(status_code=422, detail="Question cannot be blank")
 
-    answer = query(question)
-    return AskResponse.model_validate(answer)
+    try:
+        answer = query(question)
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=f"Model provider error: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Retrieval or vector-store error: {type(exc).__name__}",
+        ) from exc
+
+    return AskResponse.model_validate(answer.model_dump())

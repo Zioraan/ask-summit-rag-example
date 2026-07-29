@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = Field(default=45.0, gt=0)
 
     retrieval_k: int = Field(default=5, ge=1, le=20)
-    retrieval_min_score: float = Field(default=0.55, ge=-1, le=1)
+    retrieval_min_score: float = Field(default=0.35, ge=-1, le=1)
     rag_debug: bool = False
 
     knowledge_base_path: Path = Path("data/knowledge-base")

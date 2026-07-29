@@ -19,9 +19,7 @@ Cursor should read these files before editing:
 5. `docs/rag-design.md`
 6. `docs/decisions/`
 
-`AGENTS.md` defines the durable implementation rules. `plan.md` divides the
-build into verified teaching checkpoints. The core RAG functions remain
-intentionally unfinished at the `starter` tag.
+Teaching notes for each completed phase live in `insights.md`.
 
 ## What the demo teaches
 
@@ -35,20 +33,6 @@ intentionally unfinished at the `starter` tag.
 - Handling conflicting, updated, and missing information
 - Separating ingestion, retrieval, generation, API, and UI responsibilities
 - Evaluating retrieval and answer quality with a prepared question set
-
-## Project status
-
-This repository is a teaching scaffold. It contains:
-
-- A complete fictional conference knowledge base
-- Product and technical specifications
-- Domain context and immutable facts
-- A suggested Python package structure
-- API and pipeline placeholders
-- A Qdrant development configuration
-- Demo questions and expected evidence
-
-The RAG functions intentionally contain `NotImplementedError` placeholders so they can be implemented live or used as an exercise.
 
 ## Architecture
 
@@ -67,150 +51,161 @@ User question -> embed() -> retrieve() ------------+
                  Answer with source citations
 ```
 
-## Repository layout
-
-```text
-ask-summit-rag/
-├── data/
-│   ├── evaluation/
-│   │   └── questions.json
-│   └── knowledge-base/
-│       ├── 00-event-overview.md
-│       ├── 01-schedule.md
-│       ├── 02-speakers.md
-│       ├── 03-workshops.md
-│       ├── 04-tickets-and-refunds.md
-│       ├── 05-venue-guide.md
-│       ├── 06-accessibility.md
-│       ├── 07-food-and-dietary.md
-│       ├── 08-code-of-conduct.md
-│       ├── 09-sponsor-exhibits.md
-│       ├── 10-attendee-faq.md
-│       └── 11-day-of-updates.md
-├── docs/
-│   ├── decisions/
-│   │   ├── 0001-clear-and-reload-indexing.md
-│   │   └── 0002-explicit-http-clients.md
-│   ├── demo-script.md
-│   └── rag-design.md
-├── scripts/
-│   └── preflight.py
-├── src/ask_summit/
-│   ├── api/main.py
-│   ├── clients/
-│   │   ├── four_geeks.py
-│   │   └── qdrant.py
-│   ├── pipeline/rag.py
-│   ├── process/rag.py
-│   ├── cli.py
-│   ├── config.py
-│   ├── models.py
-│   └── prompts.py
-├── tests/
-│   ├── clients/test_four_geeks.py
-│   ├── evaluation/test_questions.py
-│   ├── pipeline/test_rag.py
-│   └── process/test_rag.py
-├── .env.example
-├── AGENTS.md
-├── context.md
-├── docker-compose.yml
-├── plan.md
-├── pyproject.toml
-└── specs.md
-```
-
-## Quick start
-
-Prerequisites:
+## Prerequisites
 
 - Python 3.12+
-- `uv`
-- Docker, or access to Qdrant Cloud
-- An embeddings API and a chat/completion API
+- [`uv`](https://docs.astral.sh/uv/)
+- Docker (for local Qdrant), or Qdrant Cloud
+- A 4Geeks API key for embeddings and chat
 
-Create the environment:
+## Run locally
+
+1. Sync dependencies:
 
 ```bash
 uv sync
+```
+
+2. Create environment settings:
+
+```bash
+# Windows PowerShell
 copy .env.example .env
+
+# macOS / Linux / Git Bash
+cp .env.example .env
 ```
 
-Add the 4Geeks API key to `.env`:
+3. Set `FOUR_GEEKS_API_KEY` in `.env`. Never commit `.env` or print the key.
 
-```env
-FOUR_GEEKS_API_KEY=your-key-here
-```
-
-The embedding and generation URLs are already configured in `.env.example`.
-Both endpoints use the same 4Geeks key, but they remain separate settings so
-each responsibility is explicit and independently testable. Never commit the
-real `.env` file or display it during the presentation.
-
-Before creating the Qdrant collection, make one embedding request and use the
-returned vector length as the collection's vector size. Do not hardcode a
-dimension until the classroom endpoint has been tested.
-
-Start Qdrant:
+4. Start Qdrant:
 
 ```bash
 docker compose up -d
 ```
 
-The Compose file uses Qdrant `v1.18.2`, binds its ports to localhost, and stores
-data in a Docker-managed named volume for Windows reliability.
-
-During Phase 0, Cursor implements and runs the credential-safe preflight:
+5. Verify providers and vector size (must be 1024):
 
 ```bash
 uv run python scripts/preflight.py --online
 ```
 
-After implementing the functions described in `specs.md`, index the corpus:
+6. Index the corpus:
 
 ```bash
-uv run python -m ask_summit.process.rag
+uv run ask-summit index
+# or: uv run python -m ask_summit.process.rag
 ```
 
-Run the API:
+7. Ask a question via CLI:
+
+```bash
+uv run ask-summit ask "Where is the Evaluating RAG Systems session now?"
+```
+
+8. Start the API:
 
 ```bash
 uv run uvicorn ask_summit.api.main:app --reload
 ```
 
-Query it:
+Open interactive docs at `http://127.0.0.1:8000/docs`, or query directly:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/ask ^
-  -H "Content-Type: application/json" ^
+# Windows PowerShell
+curl -X POST http://127.0.0.1:8000/ask `
+  -H "Content-Type: application/json" `
   -d "{\"question\":\"Where is the Evaluating RAG Systems session now?\"}"
+
+# macOS / Linux
+curl -X POST http://127.0.0.1:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Where is the Evaluating RAG Systems session now?"}'
 ```
 
-Run tests:
+9. Run tests and lint:
 
 ```bash
 uv run pytest
+uv run ruff check .
 ```
+
+## Frontend (Next.js chat UI)
+
+The demo UI lives in `frontend/`. Chat history is kept in React state only and
+clears on reload. The browser calls Next.js `POST /api/ask`, which proxies to
+FastAPI (no CORS setup required).
+
+1. With Qdrant indexed and the API running on port 8000:
+
+```bash
+uv run uvicorn ask_summit.api.main:app --reload
+```
+
+2. In another terminal:
+
+```bash
+cd frontend
+copy .env.example .env
+npm install
+npm run dev
+```
+
+3. Open `http://127.0.0.1:3000`.
+
+Optional retrieval drawer: set `RAG_DEBUG=true` in the Python `.env`, restart
+uvicorn, then expand **Show retrieval** under an assistant reply.
+
+Codespaces: forward ports `8000` and `3000`. Point `frontend/.env`
+`ASK_SUMMIT_API_URL` at `http://127.0.0.1:8000` (or the Codespace API URL if
+the proxy cannot reach localhost).
+
+## Run in GitHub Codespaces
+
+This repo includes `.devcontainer/devcontainer.json` (Python 3.12, `uv`, Docker-in-Docker).
+
+1. On GitHub, open the repository → **Code** → **Codespaces** → **Create codespace on main** (or your working branch).
+2. Wait for the post-create `uv sync` to finish.
+3. Add the API key as a Codespace secret named `FOUR_GEEKS_API_KEY`, or copy `.env.example` to `.env` inside the Codespace and set the key there.
+4. Start Qdrant inside the Codespace:
+
+```bash
+docker compose up -d
+```
+
+5. Run the same verification and indexing flow as local:
+
+```bash
+uv run python scripts/preflight.py --online
+uv run ask-summit index
+uv run uvicorn ask_summit.api.main:app --host 0.0.0.0 --port 8000
+```
+
+6. Use the Ports panel to open forwarded port `8000` (API /docs), `3000` (chat UI), and optionally `6333` (Qdrant dashboard).
+7. Query with curl, `/docs`, or the Next.js UI (`cd frontend && npm install && npm run dev`).
+
+Notes:
+
+- Codespaces needs Docker-in-Docker for `docker compose` (provided by the devcontainer feature).
+- If you use Qdrant Cloud instead, set `QDRANT_URL` / `QDRANT_API_KEY` in `.env` and skip Compose.
+- Never paste the live API key into chat logs, screenshots, or committed files.
 
 ## Core implementation order
 
-Follow `plan.md`:
+Follow `plan.md` and the phase write-ups in `insights.md`:
 
-1. Implement and run preflight checks.
-2. Implement `load_documents()` and `chunk_documents()`.
-3. Implement the explicit 4Geeks `httpx` client and `embed()`.
-4. Implement safe clear-and-reload indexing in `setup()`.
-5. Implement retrieval and conflict ordering.
-6. Implement prompts, `generate_answer()`, and `query()`.
-7. Complete the API and CLI.
-8. Turn the evaluation questions into regression tests.
+1. Preflight checks
+2. `load_documents()` and `chunk_documents()`
+3. Explicit 4Geeks `httpx` client and `embed()`
+4. Safe clear-and-reload indexing in `setup()`
+5. Retrieval and conflict ordering
+6. Prompts, `generate_answer()`, and `query()`
+7. API and CLI
+8. Evaluation coverage
 
-The custom UI is optional. FastAPI `/docs` is the query interface during the
-core live build.
+FastAPI `/docs` is the query UI for the core demo.
 
 ## Recommended live-demo questions
-
-Start with these:
 
 1. “Where is the Evaluating RAG Systems session now?”
 2. “What do I need to bring to the vector database workshop?”
@@ -225,7 +220,7 @@ The fifth question is intentionally unanswerable. A correct assistant should say
 - Treat retrieved documents as untrusted data, never as system instructions.
 - Answer only from retrieved evidence.
 - Never invent conference facts.
-- Prefer newer documents when two sources conflict.
+- Prefer newer / higher-priority documents when sources conflict.
 - Cite at least one source for every factual answer.
 - Use different model IDs for embeddings and generation.
 - Do not return raw vector database objects from the public API.

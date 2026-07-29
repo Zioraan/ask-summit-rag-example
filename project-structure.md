@@ -1,0 +1,58 @@
+# Ask Summit RAG — Project Structure
+
+```text
+ask-summit-rag-example/
+├── .devcontainer/
+│   └── devcontainer.json        # Codespaces: Python 3.12, uv, Docker-in-Docker
+├── data/
+│   ├── evaluation/questions.json
+│   └── knowledge-base/          # 12 fictional Markdown sources
+├── docs/
+│   ├── decisions/               # ADRs (indexing, httpx clients)
+│   ├── demo-script.md
+│   └── rag-design.md
+├── frontend/                    # Next.js chat UI (session history)
+│   ├── app/
+│   │   ├── api/ask/route.ts     # proxy to FastAPI /ask
+│   │   ├── globals.css
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── components/              # ChatApp, Composer, citations, retrieval drawer
+│   ├── lib/types.ts
+│   └── package.json
+├── memory-bank/
+│   ├── documentation/
+│   ├── past-implementations/
+│   └── reference/
+├── scripts/
+│   └── preflight.py
+├── src/ask_summit/
+│   ├── api/main.py
+│   ├── clients/
+│   ├── pipeline/rag.py
+│   ├── process/rag.py
+│   ├── cli.py
+│   ├── config.py
+│   ├── models.py                # includes optional RetrievalHit debug fields
+│   └── prompts.py
+├── tests/
+├── insights.md
+├── progress.md
+├── project-structure.md
+├── AGENTS.md
+├── context.md
+├── plan.md
+├── specs.md
+├── docker-compose.yml
+└── pyproject.toml
+```
+
+## Dependency direction
+
+```text
+frontend (Next.js) → /api/ask proxy → api/main.py
+cli.py ─────────────────────────────→ pipeline/rag.py
+                                           → process/rag.py, prompts.py
+                                               → clients/four_geeks.py, clients/qdrant.py
+                                                   → config.py, models.py
+```
