@@ -26,6 +26,10 @@ For work on any `sprint/*` learning branch, then read:
 7. `saga-context.md` — cumulative product narrative and branch lineage.
 8. `saga-specs.md` — sprint contracts and acceptance criteria.
 
+On Sprint 1 and its descendant branches, also read
+`docs/langgraph-design.md`. Use `docs/langgraph-demo-script.md` when preparing
+or rehearsing the instructor demonstration.
+
 Later sprint requirements extend the verified RAG requirements; they do not
 replace them. Never implement a later sprint directly on `main`, and never
 merge the learning sprint branches back into `main` as part of the saga.

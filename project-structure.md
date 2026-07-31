@@ -10,6 +10,8 @@ ask-summit-rag-example/
 ├── docs/
 │   ├── decisions/               # ADRs (indexing, httpx clients)
 │   ├── demo-script.md
+│   ├── langgraph-demo-script.md
+│   ├── langgraph-design.md
 │   └── rag-design.md
 ├── frontend/                    # Next.js chat UI (session history)
 │   ├── app/
@@ -27,6 +29,7 @@ ask-summit-rag-example/
 ├── scripts/
 │   └── preflight.py
 ├── src/ask_summit/
+│   ├── agent/                    # LangGraph state, nodes, routing, traces
 │   ├── api/main.py
 │   ├── clients/
 │   ├── pipeline/rag.py
@@ -55,4 +58,9 @@ cli.py ────────────────────────�
                                            → process/rag.py, prompts.py
                                                → clients/four_geeks.py, clients/qdrant.py
                                                    → config.py, models.py
+
+POST /agent/query → api/main.py → agent/service.py → compiled graph
+                                      ├─ agent/nodes.py → pipeline/rag.py
+                                      ├─ SQLite checkpoints
+                                      └─ safe SQLite trace index
 ```

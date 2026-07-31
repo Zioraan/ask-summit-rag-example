@@ -39,8 +39,20 @@
 - Raw search first; summit prefix only for conference-like questions after an empty raw result
 - Abstention text with context now returns `grounded=false`
 
+### Saga Sprint 1 — LangGraph agent base
+- Typed minimal state and single-responsibility receive/retrieve/generate/abstain nodes
+- Conditional routes for invalid input, context generation, and no-context abstention
+- Compiled graph with persistent SQLite checkpoints and strict JSON-safe state
+- Queryable safe SQLite traces through `GET /agent/traces/{run_id}`
+- `POST /agent/query` coexists with the original `/ask` endpoint
+- Agent, checkpoint, routing, trace, and API regression coverage
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
 application models and generates cited answers. API/CLI/Next.js UI only adapt I/O.
 Clients own HTTP and Qdrant construction.
+
+On Sprint 1, `agent/` owns graph orchestration only. Its nodes reuse the pipeline's
+`retrieve` and `generate_answer` functions; checkpointing and trace storage remain
+outside the RAG implementation.

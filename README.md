@@ -21,6 +21,34 @@ main
 Read `saga-context.md` for the product narrative and branch policy, and
 `saga-specs.md` for the LangGraph, external-tool, and MCP acceptance criteria.
 
+### Sprint 1: LangGraph agent
+
+On `sprint/01-langgraph-agent-base`, the existing RAG functions are reused as
+separate nodes in a compiled LangGraph graph. SQLite stores checkpoints and a
+safe trace index records node order, routes, timings, and output summaries.
+
+Start the API normally, then use:
+
+```http
+POST /agent/query
+Content-Type: application/json
+
+{
+  "question": "Where is Evaluating RAG Systems now?",
+  "thread_id": "demo-thread"
+}
+```
+
+The response includes `run_id`. Inspect that run through:
+
+```http
+GET /agent/traces/{run_id}
+```
+
+See `docs/langgraph-design.md` for the contracts and
+`docs/langgraph-demo-script.md` for the teaching sequence. The original
+`POST /ask` endpoint remains available and unchanged.
+
 ## Live agent build
 
 This repository is designed for an instructor-led live build performed by

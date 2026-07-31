@@ -189,3 +189,31 @@ despite context are marked `grounded=false`.
 - “What color are elephants?” never gets the summit prefix and returns empty context
 - “What is this event about?” still gets the anchored fallback after a raw miss
 - Specific conference questions keep working on the first (raw) search
+
+## Saga Sprint 1 — LangGraph Agent Base
+
+### What was implemented
+Migrated the existing RAG orchestration into a compiled LangGraph graph with
+minimal typed state, explicit conditional routes, persistent SQLite
+checkpoints, and a separate queryable trace index containing safe summaries.
+
+### Where to find it
+- `src/ask_summit/agent/state.py` — minimal JSON-safe graph state
+- `src/ask_summit/agent/nodes.py` — receive, retrieve, generate, abstain, validation nodes
+- `src/ask_summit/agent/routing.py` — explicit conditional-edge decisions
+- `src/ask_summit/agent/graph.py` — graph construction, compilation, SQLite saver
+- `src/ask_summit/agent/service.py` — invocation and streamed trace capture
+- `src/ask_summit/agent/tracing.py` — queryable safe SQLite trace index
+- `src/ask_summit/api/main.py` — `/agent/query` and `/agent/traces/{run_id}` adapters
+- `tests/agent/test_graph.py` — routing, grounding, checkpoints, and trace evaluations
+
+### What to look for
+- The retrieval node calls `retrieve()` and the generation node calls
+  `generate_answer(question, context)`; no node hides the monolithic `query()`
+- No-context requests route around the generation node and use the existing
+  deterministic abstention behavior
+- SQLite checkpoints persist graph state by `thread_id`; traces are queried by
+  `run_id`
+- Trace summaries omit full retrieved text, prompts, embeddings, and credentials
+- FastAPI compiles the graph at startup so structural errors fail early
+- The original RAG endpoint and all inherited tests remain acceptance gates
