@@ -102,7 +102,23 @@ def test_freshness_question_prefers_day_of_update_context() -> None:
     assert any("Day-of Updates" in citation.document for citation in result.citations)
 
 
-def test_query_always_calls_generation_for_answerable_prompt() -> None:
+def test_query_always_calls_generation_for_answerable_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ask_summit.config import Settings
+    from ask_summit.pipeline import rag as pipeline_rag
+
+    monkeypatch.setattr(
+        pipeline_rag,
+        "get_settings",
+        lambda: Settings(
+            four_geeks_api_key="x",
+            embedding_model="embed-model",
+            generation_model="chat-model",
+            rag_debug=False,
+        ),
+    )
+
     chunk = RetrievedChunk(
         source_document="07-food-and-dietary.md",
         document_title="Food and Dietary Accommodations",
