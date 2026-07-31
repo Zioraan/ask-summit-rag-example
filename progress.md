@@ -46,6 +46,8 @@
 - Queryable safe SQLite traces through `GET /agent/traces/{run_id}`
 - `POST /agent/query` coexists with the original `/ask` endpoint
 - Agent, checkpoint, routing, trace, and API regression coverage
+- Live acceptance: 12 documents / 23 Qdrant points, grounded Auditorium B answer,
+  correct day-of citation, and persisted receive/retrieve/generate trace
 
 ## Architecture snapshot
 

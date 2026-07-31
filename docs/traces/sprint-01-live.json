@@ -1,0 +1,76 @@
+{
+  "grounded": {
+    "question": "Where is the Evaluating RAG Systems session now?",
+    "answer_summary": "Auditorium B; time and speaker unchanged",
+    "grounded": true,
+    "citation": "Ask Summit Day-of Updates — Room Changes",
+    "run_id": "422b2ceb-9f42-436d-98fc-cb61af8e2633",
+    "thread_id": "sprint-01-live",
+    "events": [
+      {
+        "sequence": 0,
+        "node": "receive_question",
+        "status": "ok",
+        "route": "retrieve",
+        "summary": "question_length=48",
+        "duration_ms": 5.402
+      },
+      {
+        "sequence": 1,
+        "node": "retrieve_context",
+        "status": "ok",
+        "route": "generate",
+        "summary": "retrieved_count=5; sources=['01-schedule.md', '02-speakers.md', '11-day-of-updates.md']",
+        "duration_ms": 2377.216
+      },
+      {
+        "sequence": 2,
+        "node": "generate_grounded_answer",
+        "status": "ok",
+        "route": "complete",
+        "summary": "grounded=True; citation_count=1",
+        "duration_ms": 7588.74
+      },
+      {
+        "sequence": 3,
+        "node": "graph",
+        "status": "ok",
+        "route": "complete",
+        "summary": "execution complete",
+        "duration_ms": 0.0
+      }
+    ]
+  },
+  "expected_validation_failure": {
+    "question": "   ",
+    "result": "AgentInputError: Question cannot be blank",
+    "run_id": "sprint-01-smoke",
+    "thread_id": "sprint-01-smoke-thread",
+    "events": [
+      {
+        "sequence": 0,
+        "node": "receive_question",
+        "status": "ok",
+        "route": "invalid",
+        "summary": "question_length=0",
+        "duration_ms": 8.872
+      },
+      {
+        "sequence": 1,
+        "node": "validation_error",
+        "status": "ok",
+        "route": "complete",
+        "summary": "invalid question handled",
+        "duration_ms": 1.688
+      },
+      {
+        "sequence": 2,
+        "node": "graph",
+        "status": "ok",
+        "route": "complete",
+        "summary": "execution complete",
+        "duration_ms": 0.0
+      }
+    ]
+  }
+}
