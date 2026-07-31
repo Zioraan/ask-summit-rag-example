@@ -26,7 +26,23 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
             }
         )
         return f"retrieved_count={len(context)}; sources={sources}"
-    if node in {"generate_grounded_answer", "abstain_without_context"}:
+    if node == "classify_request":
+        return (
+            f"intent={update.get('intent')}; tool={update.get('tool_name') or 'none'}"
+        )
+    if node == "lookup_operations":
+        result = update.get("tool_result") or {}
+        error = update.get("tool_error") or {}
+        kind = result.get("kind") if isinstance(result, dict) else None
+        category = error.get("category") if isinstance(error, dict) else None
+        return f"tool_result={kind or 'none'}; error={category or 'none'}"
+    if node in {
+        "generate_grounded_answer",
+        "abstain_without_context",
+        "answer_from_operations",
+        "compose_combined_answer",
+        "tool_fallback",
+    }:
         answer = update.get("answer") or {}
         citations = answer.get("citations", []) if isinstance(answer, dict) else []
         grounded = answer.get("grounded") if isinstance(answer, dict) else None

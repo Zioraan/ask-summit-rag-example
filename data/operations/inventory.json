@@ -1,0 +1,65 @@
+[
+  {
+    "sku": "SUP-LANYARD-BLU",
+    "name": "Blue conference lanyard",
+    "category": "registration",
+    "available_quantity": 84,
+    "reserved_quantity": 12,
+    "location": "Registration Desk A",
+    "updated_at": "2026-10-18T11:15:00Z"
+  },
+  {
+    "sku": "SUP-BADGE-SLEEVE",
+    "name": "Clear badge sleeve",
+    "category": "registration",
+    "available_quantity": 36,
+    "reserved_quantity": 5,
+    "location": "Registration Desk A",
+    "updated_at": "2026-10-18T11:16:00Z"
+  },
+  {
+    "sku": "AV-HEADSET-ACCESS",
+    "name": "Assistive-listening headset",
+    "category": "accessibility",
+    "available_quantity": 7,
+    "reserved_quantity": 3,
+    "location": "Accessibility Desk",
+    "updated_at": "2026-10-18T11:20:00Z"
+  },
+  {
+    "sku": "TECH-USBC-ADAPTER",
+    "name": "USB-C display adapter",
+    "category": "workshop",
+    "available_quantity": 11,
+    "reserved_quantity": 4,
+    "location": "Workshop Help Desk",
+    "updated_at": "2026-10-18T11:21:00Z"
+  },
+  {
+    "sku": "TECH-LAPTOP-LOANER",
+    "name": "Workshop loaner laptop",
+    "category": "workshop",
+    "available_quantity": 2,
+    "reserved_quantity": 8,
+    "location": "Workshop Help Desk",
+    "updated_at": "2026-10-18T11:22:00Z"
+  },
+  {
+    "sku": "PRINT-SCHEDULE",
+    "name": "Printed conference schedule",
+    "category": "information",
+    "available_quantity": 120,
+    "reserved_quantity": 0,
+    "location": "Information Booth",
+    "updated_at": "2026-10-18T11:25:00Z"
+  },
+  {
+    "sku": "FOOD-MEAL-VOUCHER",
+    "name": "Replacement meal voucher",
+    "category": "attendee_support",
+    "available_quantity": 18,
+    "reserved_quantity": 2,
+    "location": "Attendee Support",
+    "updated_at": "2026-10-18T11:28:00Z"
+  }
+]

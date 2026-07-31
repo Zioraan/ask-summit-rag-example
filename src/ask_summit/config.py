@@ -34,7 +34,11 @@ class Settings(BaseSettings):
     knowledge_base_path: Path = Path("data/knowledge-base")
     agent_checkpoint_path: Path = Path(".runtime/agent-checkpoints.sqlite3")
     agent_trace_path: Path = Path(".runtime/agent-traces.sqlite3")
-
+    operations_url: str = "http://127.0.0.1:8001"
+    operations_timeout_seconds: float = Field(default=4.0, ge=3.0, le=5.0)
+    operations_db_path: Path = Path(".runtime/operations.sqlite3")
+    operations_incidents_seed_path: Path = Path("data/operations/incidents.json")
+    operations_inventory_seed_path: Path = Path("data/operations/inventory.json")
     @model_validator(mode="after")
     def models_must_be_different(self) -> "Settings":
         if self.embedding_model == self.generation_model:

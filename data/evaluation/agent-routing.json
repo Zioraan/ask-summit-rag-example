@@ -1,0 +1,18 @@
+[
+  {
+    "question": "Where is Evaluating RAG Systems now?",
+    "expected_intent": "rag"
+  },
+  {
+    "question": "What is the status of ASK-2026-1042?",
+    "expected_intent": "incident"
+  },
+  {
+    "question": "How many workshop loaner laptops are available?",
+    "expected_intent": "inventory"
+  },
+  {
+    "question": "Where do I pick up my badge, and is ASK-2026-1042 ready?",
+    "expected_intent": "both"
+  }
+]
