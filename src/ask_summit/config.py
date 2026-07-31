@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     rag_debug: bool = False
 
     knowledge_base_path: Path = Path("data/knowledge-base")
+    agent_checkpoint_path: Path = Path(".runtime/agent-checkpoints.sqlite3")
+    agent_trace_path: Path = Path(".runtime/agent-traces.sqlite3")
 
     @model_validator(mode="after")
     def models_must_be_different(self) -> "Settings":

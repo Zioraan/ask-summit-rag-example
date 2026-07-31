@@ -2,11 +2,24 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from ask_summit.agent.models import AgentRun, AgentTraceEvent
+from ask_summit.agent.service import AgentInputError
 from ask_summit.api.main import app
 from ask_summit.clients.four_geeks import ProviderError
 from ask_summit.models import Answer, Citation
 
 client = TestClient(app)
+
+
+def test_app_startup_compiles_graph() -> None:
+    with (
+        patch("ask_summit.api.main.get_compiled_graph") as compile_mock,
+        TestClient(app) as startup_client,
+    ):
+        response = startup_client.get("/health")
+
+    assert response.status_code == 200
+    compile_mock.assert_called_once_with()
 
 
 def test_health() -> None:
@@ -43,3 +56,53 @@ def test_ask_maps_provider_errors() -> None:
         response = client.post("/ask", json={"question": "Where is the session?"})
     assert response.status_code == 502
     assert "Model provider error" in response.json()["detail"]
+
+
+def test_agent_query_returns_run_and_thread_ids() -> None:
+    expected = Answer(
+        answer="The session is in Auditorium B.",
+        citations=[Citation(document="Ask Summit Day-of Updates", section="Room Changes")],
+        grounded=True,
+    )
+    run = AgentRun(run_id="run-1", thread_id="thread-1", answer=expected)
+    with patch("ask_summit.api.main.run_agent", return_value=run) as run_mock:
+        response = client.post(
+            "/agent/query",
+            json={"question": "Where is the session?", "thread_id": "thread-1"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["run_id"] == "run-1"
+    assert response.json()["thread_id"] == "thread-1"
+    assert response.json()["grounded"] is True
+    run_mock.assert_called_once_with("Where is the session?", thread_id="thread-1")
+
+
+def test_agent_query_maps_graph_validation_error() -> None:
+    with patch(
+        "ask_summit.api.main.run_agent",
+        side_effect=AgentInputError("Question cannot be blank"),
+    ):
+        response = client.post("/agent/query", json={"question": "   "})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Question cannot be blank"
+
+
+def test_agent_trace_is_queryable() -> None:
+    event = AgentTraceEvent(
+        run_id="run-1",
+        thread_id="thread-1",
+        sequence=0,
+        node="receive_question",
+        status="ok",
+        route="retrieve",
+        summary="question_length=21",
+        duration_ms=0.5,
+        created_at="2026-07-31T12:00:00Z",
+    )
+    with patch("ask_summit.api.main.get_trace_events", return_value=[event]):
+        response = client.get("/agent/traces/run-1")
+
+    assert response.status_code == 200
+    assert response.json()["events"][0]["node"] == "receive_question"

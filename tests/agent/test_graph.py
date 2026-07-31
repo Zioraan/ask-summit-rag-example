@@ -1,0 +1,164 @@
+import sqlite3
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+
+from ask_summit.agent.graph import build_graph
+from ask_summit.agent.service import AgentInputError, run_agent
+from ask_summit.agent.tracing import TraceStore
+from ask_summit.models import Answer, Citation, RetrievedChunk
+
+
+def _chunk() -> RetrievedChunk:
+    return RetrievedChunk(
+        source_document="11-day-of-updates.md",
+        document_title="Ask Summit Day-of Updates",
+        section="Room Changes",
+        topic="updates",
+        version=2,
+        effective_date=date(2026, 10, 15),
+        priority=100,
+        chunk_index=0,
+        text="Evaluating RAG Systems moved to Auditorium B.",
+        score=0.91,
+    )
+
+
+def _trace_store(tmp_path: Path) -> TraceStore:
+    return TraceStore(tmp_path / "traces.sqlite3")
+
+
+def test_supported_question_runs_retrieval_before_generation(tmp_path: Path) -> None:
+    chunk = _chunk()
+    expected = Answer(
+        answer="The session is in Auditorium B.",
+        citations=[Citation(document=chunk.document_title, section=chunk.section)],
+        grounded=True,
+    )
+    order: list[str] = []
+
+    def fake_retrieve(question: str) -> list[RetrievedChunk]:
+        order.append("retrieve")
+        return [chunk]
+
+    def fake_generate(question: str, context: list[RetrievedChunk]) -> Answer:
+        order.append("generate")
+        assert context == [chunk]
+        return expected
+
+    graph = build_graph(InMemorySaver())
+    store = _trace_store(tmp_path)
+    with (
+        patch("ask_summit.agent.nodes.retrieve", side_effect=fake_retrieve),
+        patch("ask_summit.agent.nodes.generate_answer", side_effect=fake_generate),
+    ):
+        result = run_agent(
+            "Where is Evaluating RAG Systems?",
+            thread_id="grounded-thread",
+            run_id="grounded-run",
+            graph=graph,
+            trace_store=store,
+        )
+
+    assert order == ["retrieve", "generate"]
+    assert result.answer == expected
+    assert [event.node for event in store.list_events("grounded-run")] == [
+        "receive_question",
+        "retrieve_context",
+        "generate_grounded_answer",
+        "graph",
+    ]
+
+
+def test_no_context_takes_abstention_route(tmp_path: Path) -> None:
+    graph = build_graph(InMemorySaver())
+    store = _trace_store(tmp_path)
+    with patch("ask_summit.agent.nodes.retrieve", return_value=[]):
+        result = run_agent(
+            "What color are elephants?",
+            thread_id="abstain-thread",
+            run_id="abstain-run",
+            graph=graph,
+            trace_store=store,
+        )
+
+    assert result.answer.grounded is False
+    assert result.answer.citations == []
+    nodes = [event.node for event in store.list_events("abstain-run")]
+    assert nodes == [
+        "receive_question",
+        "retrieve_context",
+        "abstain_without_context",
+        "graph",
+    ]
+    assert "generate_grounded_answer" not in nodes
+
+
+def test_blank_question_is_traced_without_retrieval(tmp_path: Path) -> None:
+    graph = build_graph(InMemorySaver())
+    store = _trace_store(tmp_path)
+    with (
+        patch("ask_summit.agent.nodes.retrieve") as retrieve_mock,
+        pytest.raises(AgentInputError, match="cannot be blank"),
+    ):
+        run_agent(
+            "   ",
+            thread_id="invalid-thread",
+            run_id="invalid-run",
+            graph=graph,
+            trace_store=store,
+        )
+
+    retrieve_mock.assert_not_called()
+    assert [event.node for event in store.list_events("invalid-run")] == [
+        "receive_question",
+        "validation_error",
+        "graph",
+    ]
+
+
+def test_checkpoint_history_contains_meaningful_transitions(tmp_path: Path) -> None:
+    graph = build_graph(InMemorySaver())
+    store = _trace_store(tmp_path)
+    config = {"configurable": {"thread_id": "checkpoint-thread"}}
+    with patch("ask_summit.agent.nodes.retrieve", return_value=[]):
+        run_agent(
+            "Does the conference provide childcare?",
+            thread_id="checkpoint-thread",
+            run_id="checkpoint-run",
+            graph=graph,
+            trace_store=store,
+        )
+
+    history = list(graph.get_state_history(config))
+    assert len(history) >= 4
+    assert any(snapshot.values.get("route") == "abstain" for snapshot in history)
+    assert history[0].values["answer"]["grounded"] is False
+
+
+def test_sqlite_checkpoint_survives_a_new_connection(tmp_path: Path) -> None:
+    checkpoint_path = tmp_path / "checkpoints.sqlite3"
+    first_connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
+    graph = build_graph(SqliteSaver(first_connection))
+    store = _trace_store(tmp_path)
+    with patch("ask_summit.agent.nodes.retrieve", return_value=[]):
+        run_agent(
+            "What color are elephants?",
+            thread_id="persistent-thread",
+            run_id="persistent-run",
+            graph=graph,
+            trace_store=store,
+        )
+    first_connection.close()
+
+    second_connection = sqlite3.connect(checkpoint_path, check_same_thread=False)
+    restored_graph = build_graph(SqliteSaver(second_connection))
+    snapshot = restored_graph.get_state({"configurable": {"thread_id": "persistent-thread"}})
+
+    assert snapshot.values["route"] == "complete"
+    assert snapshot.values["answer"]["grounded"] is False
+    second_connection.close()
