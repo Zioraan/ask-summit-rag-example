@@ -4,6 +4,23 @@ Ask Summit RAG is a stand-alone demonstration project for building a retrieval-a
 
 The assistant answers attendee questions using only the documents in `data/knowledge-base/`. Because Ask Summit 2026 is fictional, the language model cannot rely on memorized facts; correct answers visibly demonstrate retrieval and grounding.
 
+## Learning saga
+
+`main` remains the completed standalone RAG product. Follow-on demonstrations
+are built as cumulative sprint branches and are intentionally not merged back
+into `main`:
+
+```text
+main
+  └── fix/rag-optimization
+        └── sprint/01-langgraph-agent-base
+              └── sprint/02-langgraph-agent-tools
+                    └── sprint/03-mcp-company-tools
+```
+
+Read `saga-context.md` for the product narrative and branch policy, and
+`saga-specs.md` for the LangGraph, external-tool, and MCP acceptance criteria.
+
 ## Live agent build
 
 This repository is designed for an instructor-led live build performed by

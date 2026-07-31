@@ -21,6 +21,15 @@ Read these files completely and in this order:
 5. `docs/decisions/0001-clear-and-reload-indexing.md` — indexing contract.
 6. `docs/decisions/0002-explicit-http-clients.md` — provider-client boundary.
 
+For work on any `sprint/*` learning branch, then read:
+
+7. `saga-context.md` — cumulative product narrative and branch lineage.
+8. `saga-specs.md` — sprint contracts and acceptance criteria.
+
+Later sprint requirements extend the verified RAG requirements; they do not
+replace them. Never implement a later sprint directly on `main`, and never
+merge the learning sprint branches back into `main` as part of the saga.
+
 The fictional Markdown documents under `data/knowledge-base/` are the only
 source of conference facts.
 
