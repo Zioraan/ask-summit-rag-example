@@ -49,6 +49,17 @@
 - Live acceptance: 12 documents / 23 Qdrant points, grounded Auditorium B answer,
   correct day-of citation, and persisted receive/retrieve/generate trace
 
+### Saga Sprint 2 — LangGraph agent tools
+- Separate FastAPI Operations service backed by SQLite and deterministic fictional seeds
+- Incident list/read/create/status endpoints with validated lifecycle transitions
+- Read-only inventory search with stable SKUs and observable quantities
+- Typed direct HTTP client with a constrained four-second timeout and safe failure categories
+- Automatic RAG, incident, inventory, and combined source routing in LangGraph
+- Operational answers cite exact records; failures never invent status or quantity
+- Routing, service, client, fallback, trace, and inherited regression coverage
+- Live acceptance: incident and inventory reads, combined three-citation answer,
+  visible RAG-before-tool order, and controlled unavailable-service fallback
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
@@ -58,3 +69,7 @@ Clients own HTTP and Qdrant construction.
 On Sprint 1, `agent/` owns graph orchestration only. Its nodes reuse the pipeline's
 `retrieve` and `generate_answer` functions; checkpointing and trace storage remain
 outside the RAG implementation.
+
+On Sprint 2, `operations/` owns mutable incident and inventory data. The graph
+reaches it through narrow read-only functions in `agent/tools.py` and an explicit
+HTTP client; operational data remains outside the vector index.

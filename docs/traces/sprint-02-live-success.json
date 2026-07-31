@@ -1,0 +1,47 @@
+{
+  "acceptance": "Sprint 2 combined RAG and Operations path",
+  "question": "Where do I pick up my badge, and is ASK-2026-1042 ready?",
+  "run_id": "6159d7a9-5c6c-4b73-9575-c65a5240c73a",
+  "thread_id": "sprint-02-live-both-final",
+  "answer_summary": "Badge pickup is in the East Lobby; incident ASK-2026-1042 is ready for pickup.",
+  "grounded": true,
+  "citation_count": 3,
+  "events": [
+    {
+      "sequence": 0,
+      "node": "receive_question",
+      "route": "classify",
+      "summary": "question_length=56"
+    },
+    {
+      "sequence": 1,
+      "node": "classify_request",
+      "route": "retrieve",
+      "summary": "intent=both; tool=incident_status"
+    },
+    {
+      "sequence": 2,
+      "node": "retrieve_context",
+      "route": "operations",
+      "summary": "retrieved_count=2; sources=['00-event-overview.md', '05-venue-guide.md']"
+    },
+    {
+      "sequence": 3,
+      "node": "lookup_operations",
+      "route": "compose",
+      "summary": "tool_result=incident; error=none"
+    },
+    {
+      "sequence": 4,
+      "node": "compose_combined_answer",
+      "route": "complete",
+      "summary": "grounded=True; citation_count=3"
+    },
+    {
+      "sequence": 5,
+      "node": "graph",
+      "route": "complete",
+      "summary": "execution complete"
+    }
+  ]
+}

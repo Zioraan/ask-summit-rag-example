@@ -49,6 +49,24 @@ See `docs/langgraph-design.md` for the contracts and
 `docs/langgraph-demo-script.md` for the teaching sequence. The original
 `POST /ask` endpoint remains available and unchanged.
 
+### Sprint 2: LangGraph tools
+
+On `sprint/02-langgraph-agent-tools`, the agent automatically chooses stable
+conference knowledge, live incident or inventory data, or both. Live data comes
+from a separate SQLite-backed FastAPI service and is never indexed in Qdrant.
+
+Start Operations in a second terminal before starting the main API:
+
+```powershell
+uv run uvicorn ask_summit.operations.api:app --host 127.0.0.1 --port 8001
+uv run uvicorn ask_summit.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Sprint 2 is intentionally local and unauthenticated. The agent exposes only
+read-only incident and inventory tools with a four-second timeout. See
+`docs/operations-contract.md`, `docs/langgraph-tools-design.md`, and
+`docs/langgraph-tools-demo-script.md`.
+
 ## Live agent build
 
 This repository is designed for an instructor-led live build performed by

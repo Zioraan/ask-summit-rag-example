@@ -6,12 +6,17 @@ ask-summit-rag-example/
 │   └── devcontainer.json        # Codespaces: Python 3.12, uv, Docker-in-Docker
 ├── data/
 │   ├── evaluation/questions.json
+│   ├── evaluation/agent-routing.json
+│   ├── operations/              # deterministic incident + inventory seeds
 │   └── knowledge-base/          # 12 fictional Markdown sources
 ├── docs/
 │   ├── decisions/               # ADRs (indexing, httpx clients)
 │   ├── demo-script.md
 │   ├── langgraph-demo-script.md
 │   ├── langgraph-design.md
+│   ├── langgraph-tools-design.md
+│   ├── langgraph-tools-demo-script.md
+│   ├── operations-contract.md
 │   └── rag-design.md
 ├── frontend/                    # Next.js chat UI (session history)
 │   ├── app/
@@ -29,9 +34,10 @@ ask-summit-rag-example/
 ├── scripts/
 │   └── preflight.py
 ├── src/ask_summit/
-│   ├── agent/                    # LangGraph state, nodes, routing, traces
+│   ├── agent/                    # LangGraph state, nodes, routing, tools, traces
 │   ├── api/main.py
 │   ├── clients/
+│   ├── operations/               # SQLite repository + separate FastAPI app
 │   ├── pipeline/rag.py
 │   ├── process/rag.py
 │   ├── cli.py
@@ -61,6 +67,8 @@ cli.py ────────────────────────�
 
 POST /agent/query → api/main.py → agent/service.py → compiled graph
                                       ├─ agent/nodes.py → pipeline/rag.py
+                                      ├─ agent/tools.py → operations HTTP client
+                                      │                     → Operations API → SQLite
                                       ├─ SQLite checkpoints
                                       └─ safe SQLite trace index
 ```

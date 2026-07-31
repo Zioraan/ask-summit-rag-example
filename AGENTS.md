@@ -30,6 +30,12 @@ On Sprint 1 and its descendant branches, also read
 `docs/langgraph-design.md`. Use `docs/langgraph-demo-script.md` when preparing
 or rehearsing the instructor demonstration.
 
+On Sprint 2 and its descendant branch, also read
+`docs/operations-contract.md` and `docs/langgraph-tools-design.md`. Use
+`docs/langgraph-tools-demo-script.md` for the instructor sequence. Operational
+facts must come from the Operations API at request time; do not copy its seed
+records into the RAG corpus or hide them inside an agent tool.
+
 Later sprint requirements extend the verified RAG requirements; they do not
 replace them. Never implement a later sprint directly on `main`, and never
 merge the learning sprint branches back into `main` as part of the saga.

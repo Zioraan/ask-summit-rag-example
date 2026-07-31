@@ -1,0 +1,41 @@
+{
+  "acceptance": "Sprint 2 controlled Operations outage",
+  "question": "What is the status of ASK-2026-1042?",
+  "run_id": "f21cf271-56a6-4889-9e21-aec59a18f824",
+  "thread_id": "sprint-02-live-failure",
+  "answer": "The Operations service is currently unavailable.",
+  "grounded": false,
+  "citation_count": 0,
+  "events": [
+    {
+      "sequence": 0,
+      "node": "receive_question",
+      "route": "classify",
+      "summary": "question_length=36"
+    },
+    {
+      "sequence": 1,
+      "node": "classify_request",
+      "route": "operations",
+      "summary": "intent=incident; tool=incident_status"
+    },
+    {
+      "sequence": 2,
+      "node": "lookup_operations",
+      "route": "tool_fallback",
+      "summary": "tool_result=none; error=unavailable"
+    },
+    {
+      "sequence": 3,
+      "node": "tool_fallback",
+      "route": "complete",
+      "summary": "grounded=False; citation_count=0"
+    },
+    {
+      "sequence": 4,
+      "node": "graph",
+      "route": "complete",
+      "summary": "execution complete"
+    }
+  ]
+}

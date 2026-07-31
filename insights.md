@@ -217,3 +217,28 @@ checkpoints, and a separate queryable trace index containing safe summaries.
 - Trace summaries omit full retrieved text, prompts, embeddings, and credentials
 - FastAPI compiles the graph at startup so structural errors fail early
 - The original RAG endpoint and all inherited tests remain acceptance gates
+
+## Saga Sprint 2 — LangGraph Agent Tools
+
+### What was implemented
+Added a separate SQLite-backed Operations FastAPI service, typed direct HTTP
+clients, two narrow read-only tools, and deterministic automatic routing among
+RAG, incident, inventory, and combined paths.
+
+### Where to find it
+- `data/operations/` — deterministic fictional incident and inventory seeds
+- `src/ask_summit/operations/` — domain models, persistence, lifecycle, and API
+- `src/ask_summit/clients/operations.py` — typed four-second HTTP boundary
+- `src/ask_summit/agent/tools.py` — single-responsibility read tools
+- `src/ask_summit/agent/nodes.py` — classifier, lookup, composition, and fallback nodes
+- `data/evaluation/agent-routing.json` — prepared examples for four source routes
+- `docs/langgraph-tools-demo-script.md` — instructor build and failure sequence
+
+### What to look for
+- Mutable operational facts stay out of Qdrant and are read at request time
+- The graph picks the source from the question; callers do not pass a source flag
+- Incident and inventory answers cite the exact Operations record
+- Not found, timeout, connection, and invalid responses are distinct safe states
+- The agent client exposes no create or update methods even though the domain API
+  supports them for the next authenticated MCP sprint
+- Combined requests run RAG before the tool, making source order visible in traces
