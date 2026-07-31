@@ -104,9 +104,11 @@ may retrieve the FAQ excerpt that explicitly says childcare is unspecified; the
 generator must still abstain rather than invent availability.
 
 Vague questions such as “What is this event about?” often scored only ~0.15–0.28
-against overview chunks. Retrieval now prefixes `Ask Summit 2026 conference:`
-when the question does not already name the event, which lifts those scores
-above the 0.35 threshold without lowering the floor for noise. Reranking uses
-similarity first, with a mild priority boost so day-of updates can still beat
-slightly higher-scoring older schedule rows.
+against overview chunks. Retrieval first searches the raw question. If that returns
+nothing and the question looks conference-related, it retries with an
+`Ask Summit 2026 conference:` prefix. Off-topic prompts (for example “what color
+are elephants”) are not prefixed, so they stay below the score floor and abstain
+with empty context. Reranking uses similarity first, with a mild priority boost
+so day-of updates can still beat slightly higher-scoring older schedule rows.
+Model abstentions despite retrieved context are marked `grounded=false`.
 

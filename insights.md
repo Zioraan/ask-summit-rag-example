@@ -171,3 +171,21 @@ citations, light/dark themes, and a proxy to FastAPI. When `RAG_DEBUG=true`,
 - Browser never calls FastAPI directly; the Route Handler keeps CORS simple
 - Retrieval drawer appears only when the API includes `retrieval`
 - UI stays an adapter; RAG logic remains in Python
+
+## Fix — Off-topic retrieval from query anchoring
+
+### What was implemented
+Stopped unconditionally prefixing every question with `Ask Summit 2026 conference:`.
+Retrieval now searches the raw question first; anchoring is only a fallback when
+that returns nothing and the question looks conference-related. Model abstentions
+despite context are marked `grounded=false`.
+
+### Where to find it
+- `src/ask_summit/pipeline/rag.py` — `_looks_conference_related` / `retrieve` fallback / abstention grounding
+- `tests/pipeline/test_rag.py` — off-topic vs vague-event anchor tests
+- `docs/rag-design.md` — threshold and anchoring notes
+
+### What to look for
+- “What color are elephants?” never gets the summit prefix and returns empty context
+- “What is this event about?” still gets the anchored fallback after a raw miss
+- Specific conference questions keep working on the first (raw) search

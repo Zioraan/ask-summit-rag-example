@@ -35,6 +35,10 @@
 - Next.js `/api/ask` proxy to FastAPI; optional retrieval drawer when `RAG_DEBUG=true`
 - `npm run build` passes
 
+### Fix — Off-topic anchoring
+- Raw search first; summit prefix only for conference-like questions after an empty raw result
+- Abstention text with context now returns `grounded=false`
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves

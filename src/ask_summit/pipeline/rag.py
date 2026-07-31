@@ -1,11 +1,76 @@
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from ask_summit.clients.qdrant import get_qdrant_client
 from ask_summit.config import get_settings
 from ask_summit.models import Answer, Citation, RetrievalHit, RetrievedChunk
 from ask_summit.process.rag import embed
+
+# Used only to decide whether an empty raw search should retry with event anchoring.
+_CONFERENCE_PHRASES = (
+    "this event",
+    "the event",
+    "the conference",
+    "the summit",
+    "ask summit",
+    "day-of",
+    "day of",
+    "port aurora",
+    "harbor convention",
+)
+_CONFERENCE_TERMS = frozenset(
+    {
+        "event",
+        "conference",
+        "summit",
+        "session",
+        "sessions",
+        "schedule",
+        "ticket",
+        "tickets",
+        "workshop",
+        "workshops",
+        "speaker",
+        "speakers",
+        "venue",
+        "registration",
+        "badge",
+        "refund",
+        "transfer",
+        "room",
+        "rooms",
+        "auditorium",
+        "lab",
+        "attendee",
+        "attendees",
+        "childcare",
+        "accessibility",
+        "lunch",
+        "sponsor",
+        "sponsors",
+        "exhibit",
+        "exhibits",
+        "conduct",
+        "dietary",
+        "wifi",
+        "friday",
+        "saturday",
+        "sunday",
+        "october",
+        "rag",
+        "embedding",
+        "embeddings",
+    }
+)
+_ABSTENTION_MARKERS = (
+    "does not specify",
+    "does not contain",
+    "cannot invent",
+    "not enough information",
+    "not enough detail",
+)
 
 
 def _payload_to_chunk(payload: dict[str, object], score: float) -> RetrievedChunk:
@@ -28,10 +93,19 @@ def _payload_to_chunk(payload: dict[str, object], score: float) -> RetrievedChun
     )
 
 
-def _prepare_query(question: str) -> str:
-    """Anchor vague attendee questions to the conference so embeddings match the corpus."""
+def _looks_conference_related(question: str) -> bool:
+    """True when the question is plausibly about Ask Summit / the event."""
+    lowered = question.lower()
+    if any(phrase in lowered for phrase in _CONFERENCE_PHRASES):
+        return True
+    tokens = set(re.findall(r"[a-z0-9]+", lowered))
+    return bool(tokens & _CONFERENCE_TERMS)
+
+
+def _prepare_query(question: str, *, anchor: bool) -> str:
+    """Optionally anchor vague attendee questions to the conference name."""
     cleaned = question.strip()
-    if "ask summit" in cleaned.lower():
+    if not anchor or "ask summit" in cleaned.lower():
         return cleaned
     return f"Ask Summit 2026 conference: {cleaned}"
 
@@ -43,25 +117,15 @@ def _rerank_key(chunk: RetrievedChunk) -> tuple[float, date, int]:
     return (boosted_score, chunk.effective_date, chunk.version)
 
 
-def retrieve(
-    question: str,
+def _search_candidates(
     *,
-    k: int | None = None,
-    min_score: float | None = None,
+    question_text: str,
+    k: int,
+    min_score: float,
 ) -> list[RetrievedChunk]:
-    """Retrieve relevant chunks and resolve conflicts using source precedence."""
-    if not question.strip():
-        raise ValueError("Question cannot be blank")
-
     settings = get_settings()
-    if k is None:
-        k = settings.retrieval_k
-    if min_score is None:
-        min_score = settings.retrieval_min_score
     client = get_qdrant_client(settings)
-    vector = embed(_prepare_query(question))
-
-    # Fetch extra candidates so precedence can promote fresher / higher-priority hits.
+    vector = embed(question_text)
     limit = max(k * 2, k)
     response = client.query_points(
         collection_name=settings.qdrant_collection,
@@ -82,6 +146,48 @@ def retrieve(
 
     candidates.sort(key=_rerank_key, reverse=True)
     return candidates[:k]
+
+
+def retrieve(
+    question: str,
+    *,
+    k: int | None = None,
+    min_score: float | None = None,
+) -> list[RetrievedChunk]:
+    """Retrieve relevant chunks and resolve conflicts using source precedence."""
+    if not question.strip():
+        raise ValueError("Question cannot be blank")
+
+    settings = get_settings()
+    if k is None:
+        k = settings.retrieval_k
+    if min_score is None:
+        min_score = settings.retrieval_min_score
+
+    # Prefer the raw question so off-topic prompts are not pulled into the corpus
+    # by an unconditional "Ask Summit" prefix.
+    candidates = _search_candidates(
+        question_text=_prepare_query(question, anchor=False),
+        k=k,
+        min_score=min_score,
+    )
+    if candidates:
+        return candidates
+
+    # Fallback: only for conference-like questions that scored below the floor
+    # without naming Ask Summit (e.g. "What is this event about?").
+    if _looks_conference_related(question):
+        return _search_candidates(
+            question_text=_prepare_query(question, anchor=True),
+            k=k,
+            min_score=min_score,
+        )
+    return []
+
+
+def _answer_looks_like_abstention(content: str) -> bool:
+    lowered = content.lower()
+    return any(marker in lowered for marker in _ABSTENTION_MARKERS)
 
 
 def generate_answer(question: str, context: list[RetrievedChunk]) -> Answer:
@@ -107,6 +213,9 @@ def generate_answer(question: str, context: list[RetrievedChunk]) -> Answer:
     settings = get_settings()
     messages = build_grounded_messages(question, context)
     content = generate_chat(messages, settings)
+
+    if _answer_looks_like_abstention(content):
+        return Answer(answer=content, citations=[], grounded=False)
 
     citations: list[Citation] = []
     seen: set[tuple[str, str]] = set()

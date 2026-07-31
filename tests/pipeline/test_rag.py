@@ -206,8 +206,60 @@ def test_retrieve_prefers_day_of_update_over_schedule() -> None:
     assert "Auditorium B" in results[0].text
 
 
-def test_prepare_query_anchors_vague_questions() -> None:
-    from ask_summit.pipeline.rag import _prepare_query
+def test_prepare_query_anchors_only_when_requested() -> None:
+    from ask_summit.pipeline.rag import _looks_conference_related, _prepare_query
 
-    assert _prepare_query("What is this event about?").startswith("Ask Summit 2026 conference:")
-    assert _prepare_query("Where is Ask Summit registration?") == "Where is Ask Summit registration?"
+    assert _prepare_query("What is this event about?", anchor=True).startswith(
+        "Ask Summit 2026 conference:"
+    )
+    assert _prepare_query("What color are elephants?", anchor=False) == (
+        "What color are elephants?"
+    )
+    assert _prepare_query("Where is Ask Summit registration?", anchor=True) == (
+        "Where is Ask Summit registration?"
+    )
+    assert _looks_conference_related("What is this event about?")
+    assert _looks_conference_related("Can I transfer a ticket?")
+    assert not _looks_conference_related("What color are elephants?")
+
+
+def test_retrieve_skips_anchor_fallback_for_off_topic_questions() -> None:
+    from ask_summit.pipeline import rag as pipeline_rag
+
+    calls: list[str] = []
+
+    def fake_search(*, question_text: str, k: int, min_score: float) -> list[RetrievedChunk]:
+        calls.append(question_text)
+        return []
+
+    with patch.object(pipeline_rag, "_search_candidates", side_effect=fake_search):
+        results = pipeline_rag.retrieve("What color are elephants?", k=5, min_score=0.35)
+
+    assert results == []
+    assert calls == ["What color are elephants?"]
+
+
+def test_retrieve_uses_anchor_fallback_for_vague_event_questions() -> None:
+    from ask_summit.pipeline import rag as pipeline_rag
+
+    calls: list[str] = []
+    hit = _chunk(
+        source_document="00-event-overview.md",
+        document_title="Ask Summit 2026 Event Overview",
+        section="Ask Summit 2026",
+        text="Ask Summit 2026 is a fictional conference.",
+        score=0.7,
+    )
+
+    def fake_search(*, question_text: str, k: int, min_score: float) -> list[RetrievedChunk]:
+        calls.append(question_text)
+        if question_text.startswith("Ask Summit 2026 conference:"):
+            return [hit]
+        return []
+
+    with patch.object(pipeline_rag, "_search_candidates", side_effect=fake_search):
+        results = pipeline_rag.retrieve("What is this event about?", k=5, min_score=0.35)
+
+    assert results == [hit]
+    assert calls[0] == "What is this event about?"
+    assert calls[1].startswith("Ask Summit 2026 conference:")
