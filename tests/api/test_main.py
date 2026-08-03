@@ -7,6 +7,7 @@ from ask_summit.agent.service import AgentInputError
 from ask_summit.api.main import app
 from ask_summit.clients.four_geeks import ProviderError
 from ask_summit.harness.models import GuardrailSummary
+from ask_summit.memory.models import MemoryProposalView
 from ask_summit.models import Answer, Citation
 
 client = TestClient(app)
@@ -88,6 +89,60 @@ def test_agent_query_maps_graph_validation_error() -> None:
 
     assert response.status_code == 422
     assert response.json()["detail"] == "Question cannot be blank"
+
+
+def test_agent_query_accepts_opaque_profile_and_returns_proposal() -> None:
+    proposal = MemoryProposalView(
+        proposal_id="proposal-1",
+        category="response_preference",
+        key="response_style",
+        value="concise",
+        prompt="Would you like me to remember that you prefer concise answers?",
+    )
+    run = AgentRun(
+        run_id="run-memory",
+        thread_id="thread-memory",
+        profile_id="attendee-demo-7",
+        answer=Answer(answer="Preference noted.", grounded=False),
+        memory_proposal=proposal,
+    )
+    with patch("ask_summit.api.main.run_agent", return_value=run) as run_mock:
+        response = client.post(
+            "/agent/query",
+            json={
+                "question": "For Ask Summit, I prefer concise answers.",
+                "profile_id": "attendee-demo-7",
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["memory_proposal"]["value"] == "concise"
+    run_mock.assert_called_once_with(
+        "For Ask Summit, I prefer concise answers.",
+        thread_id=None,
+        profile_id="attendee-demo-7",
+    )
+
+
+def test_agent_query_rejects_email_as_profile_identifier() -> None:
+    response = client.post(
+        "/agent/query",
+        json={"question": "Where is the keynote?", "profile_id": "zion@example.com"},
+    )
+    assert response.status_code == 422
+
+
+def test_memory_endpoints_expose_controlled_records_only() -> None:
+    with patch("ask_summit.api.main.get_memory_store") as store:
+        store.return_value.list_active.return_value = []
+        store.return_value.list_proposals.return_value = []
+        active = client.get("/agent/memory/attendee-demo-7")
+        audit = client.get("/agent/memory/attendee-demo-7/audit")
+
+    assert active.status_code == 200
+    assert active.json() == {"profile_id": "attendee-demo-7", "memories": []}
+    assert audit.status_code == 200
+    assert audit.json() == {"profile_id": "attendee-demo-7", "proposals": []}
 
 
 def test_agent_trace_is_queryable() -> None:

@@ -106,3 +106,18 @@ docs/
 └── agent-memory-design.md      # translated Sprint 5 contract
 tests/harness/                  # abuse, isolation, leakage, and audit coverage
 ```
+
+## Sprint 5 additions
+
+```text
+src/ask_summit/memory/
+├── models.py                   # public views, records, decisions, active entries
+├── policy.py                   # safe candidates, poisoning filters, decision parsing
+├── store.py                    # bounded SQLite proposal audit and approved memory
+└── coordinator.py              # pre/post graph consent lifecycle
+docs/
+├── agent-memory-design.md
+└── agent-memory-evidence.md
+tests/memory/                   # policy, consent, retention, and audit coverage
+tests/agent/test_memory_flow.py # future-use and harness-order integration
+```

@@ -13,6 +13,8 @@ from ask_summit.agent.service import AgentInputError, get_trace_events, run_agen
 from ask_summit.clients.four_geeks import ProviderError
 from ask_summit.harness.audit import get_guardrail_store
 from ask_summit.harness.models import GuardrailSummary
+from ask_summit.memory.models import MemoryAuditResponse, MemoryListResponse
+from ask_summit.memory.store import get_memory_store
 from ask_summit.models import AskRequest, AskResponse
 from ask_summit.pipeline.rag import query
 
@@ -62,7 +64,10 @@ def ask(request: AskRequest) -> AskResponse:
 def agent_query(request: AgentQueryRequest) -> AgentQueryResponse:
     """Adapt HTTP input/output while the compiled graph owns agent behavior."""
     try:
-        result = run_agent(request.question, thread_id=request.thread_id)
+        agent_options = {"thread_id": request.thread_id}
+        if request.profile_id is not None:
+            agent_options["profile_id"] = request.profile_id
+        result = run_agent(request.question, **agent_options)
     except AgentInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
@@ -77,6 +82,9 @@ def agent_query(request: AgentQueryRequest) -> AgentQueryResponse:
         **result.answer.model_dump(),
         run_id=result.run_id,
         thread_id=result.thread_id,
+        profile_id=result.profile_id,
+        memory_proposal=result.memory_proposal,
+        memory_used=result.memory_used,
     )
 
 
@@ -93,3 +101,21 @@ def agent_trace(run_id: str) -> AgentTraceResponse:
 def guardrail_summary() -> GuardrailSummary:
     """Expose aggregate guardrail counts without prompts or sensitive content."""
     return get_guardrail_store().summary()
+
+
+@app.get("/agent/memory/{profile_id}", response_model=MemoryListResponse)
+def agent_memory(profile_id: str) -> MemoryListResponse:
+    """List active approved preferences for an opaque demo profile."""
+    return MemoryListResponse(
+        profile_id=profile_id,
+        memories=get_memory_store().list_active(profile_id),
+    )
+
+
+@app.get("/agent/memory/{profile_id}/audit", response_model=MemoryAuditResponse)
+def agent_memory_audit(profile_id: str) -> MemoryAuditResponse:
+    """Show proposal outcomes without storing or exposing raw chat history."""
+    return MemoryAuditResponse(
+        profile_id=profile_id,
+        proposals=get_memory_store().list_proposals(profile_id),
+    )

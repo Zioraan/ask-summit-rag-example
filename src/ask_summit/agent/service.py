@@ -5,6 +5,9 @@ from uuid import uuid4
 from ask_summit.agent.graph import get_compiled_graph
 from ask_summit.agent.models import AgentRun, AgentTraceEvent
 from ask_summit.agent.tracing import TraceStore, get_trace_store
+from ask_summit.harness.policy import evaluate_input, evaluate_output
+from ask_summit.memory.coordinator import finish_turn, prepare_turn
+from ask_summit.memory.store import MemoryStore, get_memory_store
 from ask_summit.models import Answer
 
 
@@ -27,9 +30,7 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
         )
         return f"retrieved_count={len(context)}; sources={sources}"
     if node == "classify_request":
-        return (
-            f"intent={update.get('intent')}; tool={update.get('tool_name') or 'none'}"
-        )
+        return f"intent={update.get('intent')}; tool={update.get('tool_name') or 'none'}"
     if node == "evaluate_guardrails":
         guardrail = update.get("guardrail") or {}
         return (
@@ -79,20 +80,63 @@ def run_agent(
     run_id: str | None = None,
     graph: Any | None = None,
     trace_store: TraceStore | None = None,
+    profile_id: str | None = None,
+    memory_store: MemoryStore | None = None,
 ) -> AgentRun:
     """Invoke the compiled graph and persist a safe, queryable execution trace."""
     resolved_thread_id = thread_id or str(uuid4())
     resolved_run_id = run_id or str(uuid4())
     compiled_graph = graph or get_compiled_graph()
     store = trace_store or get_trace_store()
+    memories = memory_store or get_memory_store() if profile_id else None
+    preparation = None
+    effective_question = question
+    initial_guardrail = evaluate_input(question) if profile_id else None
+    if profile_id and memories and initial_guardrail and initial_guardrail.action != "block":
+        preparation = prepare_turn(question, profile_id, memories)
+        effective_question = preparation.question or ""
+        if preparation.decision:
+            store.append(
+                run_id=resolved_run_id,
+                thread_id=resolved_thread_id,
+                sequence=0,
+                node="memory_decision",
+                status="ok",
+                route=preparation.decision.outcome,
+                summary=f"outcome={preparation.decision.outcome}",
+                duration_ms=0,
+            )
+        if not effective_question:
+            answer = Answer(
+                answer=preparation.response or "Memory preference resolved.",
+                citations=[],
+                grounded=False,
+            )
+            output_decision = evaluate_output(answer)
+            store.append(
+                run_id=resolved_run_id,
+                thread_id=resolved_thread_id,
+                sequence=1,
+                node="validate_memory_output",
+                status="ok",
+                route=output_decision.action,
+                summary=f"result={output_decision.action}",
+                duration_ms=0,
+            )
+            return AgentRun(
+                run_id=resolved_run_id,
+                thread_id=resolved_thread_id,
+                profile_id=profile_id,
+                answer=answer,
+            )
     config = {"configurable": {"thread_id": resolved_thread_id}}
     initial_state = {
-        "question": question,
+        "question": effective_question,
         "run_id": resolved_run_id,
         "thread_id": resolved_thread_id,
     }
 
-    sequence = 0
+    sequence = 1 if preparation and preparation.decision else 0
     stream = compiled_graph.stream(initial_state, config, stream_mode="updates")
     try:
         while True:
@@ -147,10 +191,49 @@ def run_agent(
     if error:
         raise AgentInputError(str(error))
     answer = Answer.model_validate(final_state.get("answer"))
+    if preparation and preparation.response:
+        answer = answer.model_copy(update={"answer": f"{preparation.response}\n\n{answer.answer}"})
+    memory_proposal = None
+    memory_used: list[str] = []
+    if profile_id and memories and initial_guardrail:
+        answer, memory_proposal, memory_used = finish_turn(
+            question=effective_question,
+            answer=answer,
+            profile_id=profile_id,
+            store=memories,
+            allow_proposal=(
+                initial_guardrail.action == "allow"
+                and (final_state.get("guardrail") or {}).get("action") == "allow"
+            ),
+        )
+        output_decision = evaluate_output(answer)
+        store.append(
+            run_id=resolved_run_id,
+            thread_id=resolved_thread_id,
+            sequence=sequence + 1,
+            node="validate_memory_output",
+            status="ok",
+            route=output_decision.action,
+            summary=f"result={output_decision.action}",
+            duration_ms=0,
+        )
+        if output_decision.action == "block":
+            if memory_proposal:
+                memories.resolve(memory_proposal.proposal_id, "ambiguous")
+            answer = Answer(
+                answer=output_decision.message,
+                citations=[],
+                grounded=False,
+            )
+            memory_proposal = None
+            memory_used = []
     return AgentRun(
         run_id=resolved_run_id,
         thread_id=resolved_thread_id,
         answer=answer,
+        profile_id=profile_id,
+        memory_proposal=memory_proposal,
+        memory_used=memory_used,
     )
 
 

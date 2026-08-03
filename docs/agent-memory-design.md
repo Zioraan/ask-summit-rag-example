@@ -1,10 +1,14 @@
-# Sprint 5 Agent Memory and Self-Improvement Plan
+# Sprint 5 Agent Memory and Self-Improvement Design
 
 ## Purpose and prerequisite
 
 Sprint 5 begins only after the Sprint 4 harness is complete. Persistent memory
 makes manipulation cumulative, so no input may reach proposal or storage logic
 without first passing the harness.
+
+The implementation lives in `src/ask_summit/memory/`. It extends the existing
+agent service; it does not add another graph, agent, vector collection, or raw
+conversation-history prompt.
 
 ## Selected architecture
 
@@ -23,6 +27,11 @@ Only after explicit user approval:
   health, disability, diet, identity, or contact information.
 - Reusable operational corrections only when independently verified against an
   authoritative Ask Summit source before consolidation.
+
+The current demonstration deliberately implements the first three controlled
+preference families only: response style (`concise` or `detailed`), session
+level (`beginner` or `advanced`), and time format (`12-hour` or `24-hour`).
+Verified fact correction is documented for future work but is not enabled.
 
 ## Never remember
 
@@ -62,3 +71,33 @@ facts remain read-only and user corrections require authoritative verification.
 
 Sprint 5 evidence must include one approved cycle reflected in a future request
 and one rejected cycle that leaves active memory unchanged.
+
+## Runtime contract
+
+Call `POST /agent/query` with an opaque, non-PII `profile_id` to opt into the
+memory flow. A memorable turn returns a structured `memory_proposal` and asks
+for consent in the same answer. The value is not active yet.
+
+The next message for that profile resolves the single pending proposal as
+approved, rejected, edited, or ambiguous. A decision and a new Ask Summit
+question may share one message. Blocked input cannot resolve a proposal;
+ambiguity or a harmless topic change rejects it by default.
+
+Approved preferences can be inspected through:
+
+```http
+GET /agent/memory/{profile_id}
+GET /agent/memory/{profile_id}/audit
+```
+
+The audit contains controlled proposal fields and outcomes, never raw messages.
+Profiles are intentionally opaque because this teaching service has no user
+authentication; email addresses must not be used as profile identifiers.
+
+## Persistence contract
+
+SQLite tables separate proposal decisions from active entries. A partial unique
+index enforces one pending proposal per profile. Approved entries are upserted
+by `(profile_id, category, key)`, expire after 90 days by default, and are
+bounded to 20 active entries per profile. Superseded and expired records are
+archived rather than silently deleted.

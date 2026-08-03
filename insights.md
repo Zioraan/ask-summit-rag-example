@@ -288,3 +288,27 @@ block and redirect.
 - External instruction-like lines are removed without discarding ordinary facts
 - Output leakage is replaced with a safe answer and separately audited
 - The summary endpoint contains counts, not prompts or sensitive content
+
+## Saga Sprint 5 - Agentic Engineering
+
+### What was implemented
+Added explicit, consent-based persistent memory without adding another agent or
+putting raw history into prompts. The agent proposes at most one controlled
+preference, waits for a classified decision, and consolidates only approval or
+a safe allowlisted edit.
+
+### Where to find it
+- `src/ask_summit/memory/policy.py` - memorable allowlist, poisoning filters, decision classifier
+- `src/ask_summit/memory/store.py` - proposal audit, active entries, TTL, deduplication, bounds
+- `src/ask_summit/memory/coordinator.py` - prepare/finish turn consent lifecycle
+- `src/ask_summit/agent/service.py` - harness-first integration around the existing graph
+- `tests/memory/` and `tests/agent/test_memory_flow.py` - lifecycle and security evidence
+- `docs/agent-memory-evidence.md` - instructor acceptance flow
+
+### What to look for
+- A proposal and an active memory are different database states
+- No substring search for `yes`; decisions use anchored, explicit patterns
+- Blocked input cannot decide a proposal, while ambiguity rejects by default
+- Only normalized enum-like values are stored, not the raw user turn
+- Opaque profile IDs avoid pretending the unauthenticated demo has real identity
+- Qdrant facts, MCP records, and user preferences remain separate data classes

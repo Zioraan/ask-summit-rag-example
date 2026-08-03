@@ -113,8 +113,24 @@ GET /agent/guardrails/summary
 ```
 
 See `docs/agent-harness-design.md` and `docs/agent-harness-evidence.md`.
-Sprint 5 is specified in `docs/agent-memory-design.md` and begins only from the
-completed harness branch.
+
+### Sprint 5: Consent-based agent memory
+
+On `sprint/05-agentic-engineering`, the protected agent can propose a small,
+non-sensitive preference but cannot store it until the same opaque profile
+explicitly approves or edits the proposal. Rejection and ambiguity never write
+memory, and blocked input cannot resolve a pending proposal.
+
+Opt in by adding `profile_id` to `POST /agent/query`. Inspect active approved
+preferences and the prompt-free decision audit through:
+
+```http
+GET /agent/memory/{profile_id}
+GET /agent/memory/{profile_id}/audit
+```
+
+See `docs/agent-memory-design.md` for the security and retention contract and
+`docs/agent-memory-evidence.md` for the approved and rejected acceptance flows.
 
 ## Live agent build
 

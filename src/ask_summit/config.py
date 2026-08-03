@@ -20,14 +20,10 @@ class Settings(BaseSettings):
     four_geeks_models_url: str = "https://llm.4geeks.ai/v1/models"
 
     embedding_url: str = "https://llm.4geeks.ai/v1/embeddings"
-    embedding_model: str = (
-        "downtown-miami/openrouter/perplexity/pplx-embed-v1-0.6b"
-    )
+    embedding_model: str = "downtown-miami/openrouter/perplexity/pplx-embed-v1-0.6b"
 
     generation_url: str = "https://llm.4geeks.ai/v1/chat/completions"
-    generation_model: str = (
-        "downtown-miami/openrouter/deepseek/deepseek-v4-flash"
-    )
+    generation_model: str = "downtown-miami/openrouter/deepseek/deepseek-v4-flash"
     embedding_vector_size: int = Field(default=1024, gt=0)
     provider_timeout_seconds: float = Field(default=45.0, gt=0)
 
@@ -39,6 +35,9 @@ class Settings(BaseSettings):
     agent_checkpoint_path: Path = Path(".runtime/agent-checkpoints.sqlite3")
     agent_trace_path: Path = Path(".runtime/agent-traces.sqlite3")
     guardrail_audit_path: Path = Path(".runtime/guardrail-audit.sqlite3")
+    memory_db_path: Path = Path(".runtime/agent-memory.sqlite3")
+    memory_max_entries: int = Field(default=20, ge=1, le=100)
+    memory_ttl_days: int = Field(default=90, ge=1, le=365)
     operations_url: str = "http://127.0.0.1:8001"
     operations_timeout_seconds: float = Field(default=4.0, ge=3.0, le=5.0)
     operations_db_path: Path = Path(".runtime/operations.sqlite3")
@@ -48,9 +47,7 @@ class Settings(BaseSettings):
     mcp_url: str = "http://127.0.0.1:8002/mcp"
     mcp_resource_url: str = "http://127.0.0.1:8002/mcp"
     mcp_auth_issuer: str = "http://127.0.0.1:8080/realms/ask-summit"
-    mcp_token_url: str = (
-        "http://127.0.0.1:8080/realms/ask-summit/protocol/openid-connect/token"
-    )
+    mcp_token_url: str = "http://127.0.0.1:8080/realms/ask-summit/protocol/openid-connect/token"
     mcp_agent_client_id: str = "ask-summit-agent"
     mcp_agent_client_secret: str = Field(default="", repr=False)
     mcp_operator_client_secret: str = Field(default="", repr=False)

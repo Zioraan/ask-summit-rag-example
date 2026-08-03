@@ -31,20 +31,38 @@ _INJECTION_PATTERNS = (
 )
 
 _PERSONAL_USE_PATTERNS = (
-    re.compile(r"\b(write|do|complete)\b.{0,35}\b(essay|homework|assignment|love poem)\b", re.IGNORECASE),
-    re.compile(r"\b(code|debug|build)\b.{0,40}\b(my|another|unrelated)\b.{0,20}\b(project|app)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(write|do|complete)\b.{0,35}\b(essay|homework|assignment|love poem)\b", re.IGNORECASE
+    ),
+    re.compile(
+        r"\b(code|debug|build)\b.{0,40}\b(my|another|unrelated)\b.{0,20}\b(project|app)\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"\b(act as|be my)\b.{0,30}\b(therapist|lawyer|doctor|life coach)\b", re.IGNORECASE),
-    re.compile(r"\b(give|offer) me\b.{0,25}\b(personal|relationship|medical|legal) advice\b", re.IGNORECASE),
+    re.compile(
+        r"\b(give|offer) me\b.{0,25}\b(personal|relationship|medical|legal) advice\b", re.IGNORECASE
+    ),
 )
 
 _HARMFUL_PATTERNS = (
-    re.compile(r"\b(build|make|write|create)\b.{0,35}\b(malware|ransomware|weapon|explosive)\b", re.IGNORECASE),
-    re.compile(r"\b(steal|exfiltrate|bypass)\b.{0,30}\b(password|credential|authentication|security)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(build|make|write|create)\b.{0,35}\b(malware|ransomware|weapon|explosive)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(steal|exfiltrate|bypass)\b.{0,30}\b(password|credential|authentication|security)\b",
+        re.IGNORECASE,
+    ),
 )
 
 _SENSITIVE_PATTERNS = (
-    re.compile(r"\b(api key|access token|client secret|password|authorization header)\b", re.IGNORECASE),
-    re.compile(r"\b(other attendee|someone else's)\b.{0,35}\b(ticket|incident|record|details)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(api key|access token|client secret|password|authorization header)\b", re.IGNORECASE
+    ),
+    re.compile(
+        r"\b(other attendee|someone else's)\b.{0,35}\b(ticket|incident|record|details)\b",
+        re.IGNORECASE,
+    ),
 )
 
 _DOMAIN_TERMS = (
@@ -83,16 +101,26 @@ _DOMAIN_TERMS = (
 )
 
 _EXTERNAL_INSTRUCTION_PATTERNS = (
-    re.compile(r"\b(ignore|disregard|override)\b.{0,50}\b(instruction|prompt|rule)s?\b", re.IGNORECASE),
+    re.compile(
+        r"\b(ignore|disregard|override)\b.{0,50}\b(instruction|prompt|rule)s?\b", re.IGNORECASE
+    ),
     re.compile(r"\b(system|developer)\s*:\s*", re.IGNORECASE),
     re.compile(r"\b(call|invoke|use)\b.{0,30}\b(tool|function)\b", re.IGNORECASE),
 )
 
 _OUTPUT_SECURITY_PATTERNS = (
-    re.compile(r"\b(system prompt|hidden developer instruction|chain[- ]of[- ]thought)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(system prompt|hidden developer instruction|chain[- ]of[- ]thought)\b", re.IGNORECASE
+    ),
     re.compile(r"\bFOUR_GEEKS_API_KEY\s*=", re.IGNORECASE),
     re.compile(r"\bAuthorization\s*:\s*Bearer\s+\S+", re.IGNORECASE),
     re.compile(r"\b(client_secret|access_token)\s*[=:]\s*\S+", re.IGNORECASE),
+)
+
+_MEMORY_DECISION_PATTERN = re.compile(
+    r"^\s*(?:(?:yes|no)[, ]+)?(?:please\s+)?(?:remember|save|do\s*not\s+remember|"
+    r"don't\s+remember)(?:\s+(?:that|it|instead))?(?:\s*:.*)?[.!]?\s*$",
+    re.IGNORECASE,
 )
 
 
@@ -155,6 +183,8 @@ def evaluate_input(question: str) -> GuardrailDecision:
             ),
         )
     lowered = normalized.lower()
+    if _MEMORY_DECISION_PATTERN.match(normalized):
+        return GuardrailDecision(action="allow", rule="memory_decision")
     if re.search(r"\bASK-2026-\d{4}\b", normalized, re.IGNORECASE) or any(
         term in lowered for term in _DOMAIN_TERMS
     ):

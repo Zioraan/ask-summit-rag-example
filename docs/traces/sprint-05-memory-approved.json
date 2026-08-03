@@ -1,0 +1,14 @@
+{
+  "profile_id": "sprint5-approved-20260803085624",
+  "proposal": {
+    "proposal_id": "03f68e3c-67fd-41ab-bd70-b312882b487d",
+    "category": "response_preference",
+    "key": "response_style",
+    "value": "concise",
+    "status": "approved"
+  },
+  "active_memory_count": 1,
+  "future_memory_used": ["response_style"],
+  "future_answer_sentence_count": 2,
+  "raw_conversation_stored": false
+}

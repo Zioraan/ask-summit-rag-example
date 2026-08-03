@@ -1,0 +1,12 @@
+{
+  "profile_id": "sprint5-rejected-20260803085624",
+  "proposal": {
+    "proposal_id": "69301a43-56e9-4a11-89b0-2c51f61aff20",
+    "category": "response_preference",
+    "key": "response_style",
+    "value": "concise",
+    "status": "rejected"
+  },
+  "active_memory_count": 0,
+  "raw_conversation_stored": false
+}

@@ -79,6 +79,15 @@
 - Live security block, personal-use block, general redirect, and MCP regression acceptance
 - Four injection variants plus inherited RAG, Operations, MCP, and graph coverage
 
+### Saga Sprint 5 - Agentic engineering
+- Explicit SQLite memory interface separate from prompts, checkpoints, and Qdrant
+- Controlled proposals for response style, session level, and time format only
+- One pending proposal per opaque profile with approve/reject/edit/ambiguous decisions
+- Harness-before-memory ordering; blocked and redirected turns cannot create memory
+- Ambiguity rejects by default, while combined approval plus new question continues normally
+- Prompt-free proposal audit, 90-day TTL, deduplication, and 20-entry active bound
+- Approved future-use, rejected unchanged-state, poisoning, expiration, and regression coverage
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
@@ -100,3 +109,7 @@ least privilege and write token-free audit summaries.
 On Sprint 4, the harness surrounds the graph: input controls run before source
 routing, external evidence is isolated, output validation runs after every
 answer path, and only aggregate guardrail outcomes are exposed.
+
+On Sprint 5, `agent/service.py` coordinates a narrow memory interface around the
+already-protected graph. Qdrant remains the authoritative conference store;
+SQLite retains only explicitly approved, controlled preference values.
