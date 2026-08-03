@@ -2,13 +2,15 @@ import re
 from typing import Any
 
 from ask_summit.agent.state import AgentState
-from ask_summit.agent.tools import get_incident_status, search_inventory
-from ask_summit.clients.operations import (
-    OperationsError,
-    OperationsNotFound,
-    OperationsResponseError,
-    OperationsTimeout,
-    OperationsUnavailable,
+from ask_summit.agent.tools import discover_company_tools, invoke_company_tool
+from ask_summit.clients.mcp import (
+    MCPAuthenticationError,
+    MCPAuthorizationError,
+    MCPClientError,
+    MCPDiscoveryError,
+    MCPInvocationError,
+    MCPTimeout,
+    MCPUnavailable,
 )
 from ask_summit.models import Answer, RetrievedChunk
 from ask_summit.pipeline.rag import generate_answer, retrieve
@@ -70,6 +72,7 @@ def receive_question(state: AgentState) -> dict[str, Any]:
         "inventory_query": None,
         "tool_result": None,
         "tool_error": None,
+        "mcp_tools": [],
     }
     if not question:
         return {**update, "route": "invalid", "error": "Question cannot be blank"}
@@ -91,8 +94,8 @@ def classify_request(state: AgentState) -> dict[str, Any]:
         incident_id = incident_match.group(0).upper()
         return {
             "intent": "both" if needs_knowledge else "incident",
-            "route": "retrieve" if needs_knowledge else "operations",
-            "tool_name": "incident_status",
+            "route": "retrieve" if needs_knowledge else "mcp_discovery",
+            "tool_name": "get_incident_status",
             "incident_id": incident_id,
             "knowledge_question": (
                 _stable_knowledge_question(question, incident_match.group(0))
@@ -103,8 +106,8 @@ def classify_request(state: AgentState) -> dict[str, Any]:
     if inventory_query:
         return {
             "intent": "both" if needs_knowledge else "inventory",
-            "route": "retrieve" if needs_knowledge else "operations",
-            "tool_name": "inventory_lookup",
+            "route": "retrieve" if needs_knowledge else "mcp_discovery",
+            "tool_name": "inventory_access",
             "inventory_query": inventory_query,
             "knowledge_question": (
                 _stable_knowledge_question(question, inventory_query)
@@ -120,39 +123,102 @@ def retrieve_context(state: AgentState) -> dict[str, Any]:
     chunks = retrieve(state.get("knowledge_question") or state["question"])
     context = [chunk.model_dump(mode="json") for chunk in chunks]
     if state.get("intent") == "both":
-        route = "operations"
+        route = "mcp_discovery"
     else:
         route = "generate" if context else "abstain"
     return {"context": context, "route": route}
 
 
-def lookup_operations(state: AgentState) -> dict[str, Any]:
-    """Call exactly one read-only tool and convert failures to safe state."""
+def _mcp_error(exc: MCPClientError) -> dict[str, str]:
+    if isinstance(exc, MCPAuthenticationError):
+        category = "authentication_required"
+    elif isinstance(exc, MCPAuthorizationError):
+        category = "insufficient_scope"
+    elif isinstance(exc, MCPTimeout):
+        category = "timeout"
+    elif isinstance(exc, MCPUnavailable):
+        category = "unavailable"
+    elif isinstance(exc, MCPDiscoveryError):
+        category = "discovery_error"
+    elif isinstance(exc, MCPInvocationError):
+        category = "invocation_error"
+    else:
+        category = "mcp_error"
+    return {"category": category, "message": str(exc)}
+
+
+def discover_mcp_tools(state: AgentState) -> dict[str, Any]:
+    """Discover authenticated MCP tools without storing clients or tokens in state."""
     try:
-        if state.get("tool_name") == "incident_status":
-            result = get_incident_status(state.get("incident_id") or "")
-        elif state.get("tool_name") == "inventory_lookup":
-            result = search_inventory(state.get("inventory_query") or "")
-        else:
-            raise OperationsResponseError("No operational tool was selected")
-    except OperationsError as exc:
-        if isinstance(exc, OperationsNotFound):
-            category = "not_found"
-        elif isinstance(exc, OperationsTimeout):
-            category = "timeout"
-        elif isinstance(exc, OperationsUnavailable):
-            category = "unavailable"
-        else:
-            category = "invalid_response"
+        discovered = discover_company_tools()
+    except MCPClientError as exc:
+        return {
+            "mcp_tools": [],
+            "tool_result": None,
+            "tool_error": _mcp_error(exc),
+            "route": "compose" if state.get("intent") == "both" else "mcp_fallback",
+        }
+    names = [tool.name for tool in discovered]
+    if state.get("tool_name") not in names:
+        error = MCPDiscoveryError("The selected MCP tool was not discovered")
+        return {
+            "mcp_tools": names,
+            "tool_error": _mcp_error(error),
+            "route": "compose" if state.get("intent") == "both" else "mcp_fallback",
+        }
+    return {"mcp_tools": names, "tool_error": None, "route": "mcp_invoke"}
+
+
+def invoke_mcp_tool(state: AgentState) -> dict[str, Any]:
+    """Invoke one discovered read tool and normalize its typed response."""
+    tool_name = state.get("tool_name")
+    if tool_name == "get_incident_status":
+        arguments = {
+            "incident_id": state.get("incident_id") or "",
+            "correlation_id": state.get("run_id"),
+        }
+    elif tool_name == "inventory_access":
+        arguments = {
+            "action": "query",
+            "query": state.get("inventory_query") or "",
+            "correlation_id": state.get("run_id"),
+        }
+    else:
+        error = MCPInvocationError("No MCP tool was selected")
+        return {
+            "tool_error": _mcp_error(error),
+            "route": "compose" if state.get("intent") == "both" else "mcp_fallback",
+        }
+    try:
+        response = invoke_company_tool(tool_name, arguments)
+    except MCPClientError as exc:
         return {
             "tool_result": None,
-            "tool_error": {"category": category, "message": str(exc)},
-            "route": "compose" if state.get("intent") == "both" else "tool_fallback",
+            "tool_error": _mcp_error(exc),
+            "route": "compose" if state.get("intent") == "both" else "mcp_fallback",
+        }
+    if not response.get("ok"):
+        failure = response.get("error") or {}
+        return {
+            "tool_result": None,
+            "tool_error": {
+                "category": str(failure.get("code") or "mcp_error"),
+                "message": str(failure.get("message") or "MCP tool failed"),
+            },
+            "route": "compose" if state.get("intent") == "both" else "mcp_fallback",
+        }
+    if tool_name == "get_incident_status":
+        result = {"kind": "incident", "data": response.get("incident")}
+    else:
+        result = {
+            "kind": "inventory",
+            "query": state.get("inventory_query") or "",
+            "data": response.get("products") or [],
         }
     return {
         "tool_result": result,
         "tool_error": None,
-        "route": "compose" if state.get("intent") == "both" else "operations_answer",
+        "route": "compose" if state.get("intent") == "both" else "mcp_answer",
     }
 
 
@@ -203,21 +269,33 @@ def _operations_answer(result: dict[str, Any]) -> Answer:
     )
 
 
-def answer_from_operations(state: AgentState) -> dict[str, Any]:
+def answer_from_mcp(state: AgentState) -> dict[str, Any]:
     answer = _operations_answer(state.get("tool_result") or {})
     return {"answer": answer.model_dump(mode="json"), "route": "complete"}
 
 
-def tool_fallback(state: AgentState) -> dict[str, Any]:
+def mcp_fallback(state: AgentState) -> dict[str, Any]:
     error = state.get("tool_error") or {"category": "unknown"}
     messages = {
-        "not_found": "The Operations service could not find that record.",
         "timeout": "The Operations service timed out. Please try again shortly.",
         "unavailable": "The Operations service is currently unavailable.",
-        "invalid_response": "The Operations service returned an unusable response.",
+        "authentication_required": "The MCP server could not authenticate the agent.",
+        "insufficient_scope": "The MCP server rejected the agent's tool scope.",
+        "discovery_error": "MCP tool discovery could not be completed.",
+        "invocation_error": "The MCP tool could not be invoked safely.",
+        "dependency_timeout": "The Operations service timed out.",
+        "dependency_unavailable": "The Operations service is currently unavailable.",
+        "dependency_error": "The Operations service returned an unusable response.",
+        "not_found": "The MCP server could not find that operational record.",
+        "invalid_transition": "The requested incident transition is not allowed.",
+        "mcp_error": "The MCP request could not be completed.",
         "unknown": "The live operational information could not be confirmed.",
     }
-    answer = Answer(answer=messages[error["category"]], citations=[], grounded=False)
+    message = messages.get(
+        error["category"],
+        "The live operational information could not be confirmed.",
+    )
+    answer = Answer(answer=message, citations=[], grounded=False)
     return {"answer": answer.model_dump(mode="json"), "route": "complete"}
 
 
@@ -230,7 +308,7 @@ def compose_combined_answer(state: AgentState) -> dict[str, Any]:
     if state.get("tool_result"):
         operations_answer = _operations_answer(state["tool_result"])
     else:
-        fallback = tool_fallback(state)["answer"]
+        fallback = mcp_fallback(state)["answer"]
         operations_answer = Answer.model_validate(fallback)
     combined = Answer(
         answer=f"{knowledge_answer.answer}\n\nLive operations: {operations_answer.answer}",

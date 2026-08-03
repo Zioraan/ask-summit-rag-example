@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     operations_db_path: Path = Path(".runtime/operations.sqlite3")
     operations_incidents_seed_path: Path = Path("data/operations/incidents.json")
     operations_inventory_seed_path: Path = Path("data/operations/inventory.json")
+
+    mcp_url: str = "http://127.0.0.1:8002/mcp"
+    mcp_resource_url: str = "http://127.0.0.1:8002/mcp"
+    mcp_auth_issuer: str = "http://127.0.0.1:8080/realms/ask-summit"
+    mcp_token_url: str = (
+        "http://127.0.0.1:8080/realms/ask-summit/protocol/openid-connect/token"
+    )
+    mcp_agent_client_id: str = "ask-summit-agent"
+    mcp_agent_client_secret: str = Field(default="", repr=False)
+    mcp_agent_scopes: str = "incidents:read inventory:read"
+    mcp_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    mcp_audit_path: Path = Path(".runtime/mcp-audit.sqlite3")
+
     @model_validator(mode="after")
     def models_must_be_different(self) -> "Settings":
         if self.embedding_model == self.generation_model:

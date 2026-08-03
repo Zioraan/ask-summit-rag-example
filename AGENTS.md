@@ -36,6 +36,12 @@ On Sprint 2 and its descendant branch, also read
 facts must come from the Operations API at request time; do not copy its seed
 records into the RAG corpus or hide them inside an agent tool.
 
+On Sprint 3, also read `docs/mcp-design.md` and
+`docs/mcp-security-contract.md`, then use `docs/mcp-demo-script.md` for the
+instructor sequence. The agent must discover and invoke operational tools only
+through MCP. It must not import `OperationsClient`, store bearer tokens in graph
+state, or bypass per-tool scope enforcement.
+
 Later sprint requirements extend the verified RAG requirements; they do not
 replace them. Never implement a later sprint directly on `main`, and never
 merge the learning sprint branches back into `main` as part of the saga.

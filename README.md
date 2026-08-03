@@ -67,6 +67,35 @@ read-only incident and inventory tools with a four-second timeout. See
 `docs/operations-contract.md`, `docs/langgraph-tools-design.md`, and
 `docs/langgraph-tools-demo-script.md`.
 
+### Sprint 3: Authenticated MCP company tools
+
+On `sprint/03-mcp-company-tools`, an independent Streamable HTTP MCP server
+publishes incident and read-only inventory capabilities. Keycloak supplies
+local OAuth/OIDC, MCP Auth validates bearer JWTs and resource metadata, and the
+LangGraph agent discovers tools through `langchain-mcp-adapters`. The agent no
+longer imports or calls the Operations client directly.
+
+Copy the MCP/Keycloak entries from `.env.example` into `.env`, choose local
+demo secrets, then start:
+
+```powershell
+docker compose up -d keycloak qdrant
+uv run uvicorn ask_summit.operations.api:app --host 127.0.0.1 --port 8001
+uv run uvicorn mcps.ask_summit.server:create_app --factory --host 127.0.0.1 --port 8002
+uv run uvicorn ask_summit.api.main:app --host 127.0.0.1 --port 8000
+```
+
+With both MCP client secrets present in the environment, verify the complete
+authorization matrix using:
+
+```powershell
+uv run python scripts/sprint3_acceptance.py
+```
+
+See `docs/mcp-design.md`, `docs/mcp-security-contract.md`, and
+`docs/mcp-demo-script.md`. The final remote MCP Playground step requires public
+HTTPS Codespaces URLs; localhost cannot be used for that segment.
+
 ## Live agent build
 
 This repository is designed for an instructor-led live build performed by

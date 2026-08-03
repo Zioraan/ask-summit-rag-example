@@ -30,7 +30,12 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
         return (
             f"intent={update.get('intent')}; tool={update.get('tool_name') or 'none'}"
         )
-    if node == "lookup_operations":
+    if node == "discover_mcp_tools":
+        tools = update.get("mcp_tools") or []
+        error = update.get("tool_error") or {}
+        category = error.get("category") if isinstance(error, dict) else None
+        return f"discovered={tools}; error={category or 'none'}"
+    if node == "invoke_mcp_tool":
         result = update.get("tool_result") or {}
         error = update.get("tool_error") or {}
         kind = result.get("kind") if isinstance(result, dict) else None
@@ -39,9 +44,9 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
     if node in {
         "generate_grounded_answer",
         "abstain_without_context",
-        "answer_from_operations",
+        "answer_from_mcp",
         "compose_combined_answer",
-        "tool_fallback",
+        "mcp_fallback",
     }:
         answer = update.get("answer") or {}
         citations = answer.get("citations", []) if isinstance(answer, dict) else []

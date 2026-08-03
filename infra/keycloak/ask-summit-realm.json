@@ -1,0 +1,114 @@
+{
+  "realm": "ask-summit",
+  "displayName": "Ask Summit MCP Demo",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "clientScopes": [
+    {
+      "name": "incidents:read",
+      "description": "Read Ask Summit incident details and status",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "incidents:create",
+      "description": "Create Ask Summit incidents",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "incidents:update-status",
+      "description": "Apply validated Ask Summit incident status transitions",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    },
+    {
+      "name": "inventory:read",
+      "description": "Read Ask Summit inventory quantities",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ask-summit-agent",
+      "name": "Ask Summit LangGraph Agent",
+      "description": "Machine client with operational read access only",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${MCP_AGENT_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles",
+        "incidents:read",
+        "inventory:read"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ask-summit-mcp-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "${MCP_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ask-summit-operator",
+      "name": "Ask Summit MCP Demo Operator",
+      "description": "Machine client used to demonstrate scoped incident writes",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${MCP_OPERATOR_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles",
+        "incidents:read",
+        "incidents:create",
+        "incidents:update-status",
+        "inventory:read"
+      ],
+      "protocolMappers": [
+        {
+          "name": "ask-summit-mcp-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "${MCP_RESOURCE_URL}",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

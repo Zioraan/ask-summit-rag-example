@@ -60,6 +60,16 @@
 - Live acceptance: incident and inventory reads, combined three-citation answer,
   visible RAG-before-tool order, and controlled unavailable-service fallback
 
+### Saga Sprint 3 - MCP company tools
+- Independent FastMCP Streamable HTTP server under `mcps/`
+- Local Keycloak OIDC realm with separate least-privilege agent and operator clients
+- MCP Auth JWT/resource validation and Protected Resource Metadata
+- Four schema-described tools for incident read/create/status transition and inventory access
+- Explicit scope enforcement, read-only inventory rejection, and token-free SQLite audit trail
+- LangGraph migrated to authenticated MCP discovery/invocation with no direct Operations import
+- Real local JWT acceptance: read success, write denial, operator mutation, inventory rejection
+- Saved successful and controlled-failure graph traces; inherited tests remain green
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
@@ -73,3 +83,7 @@ outside the RAG implementation.
 On Sprint 2, `operations/` owns mutable incident and inventory data. The graph
 reaches it through narrow read-only functions in `agent/tools.py` and an explicit
 HTTP client; operational data remains outside the vector index.
+
+On Sprint 3, the agent reaches Operations only through the authenticated MCP
+server. Keycloak issues scoped tokens; MCP Auth validates them; MCP tools enforce
+least privilege and write token-free audit summaries.

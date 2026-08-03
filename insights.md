@@ -242,3 +242,27 @@ RAG, incident, inventory, and combined paths.
 - The agent client exposes no create or update methods even though the domain API
   supports them for the next authenticated MCP sprint
 - Combined requests run RAG before the tool, making source order visible in traces
+
+## Saga Sprint 3 - MCP Company Tools
+
+### What was implemented
+Published Operations capabilities through an OAuth-protected Streamable HTTP MCP
+server and migrated LangGraph from direct HTTP tools to authenticated discovery
+and invocation through the LangChain MCP adapter.
+
+### Where to find it
+- `mcps/ask_summit/` - MCP contracts, audit store, scoped service, and server
+- `infra/keycloak/ask-summit-realm.json` - local OIDC realm and client scopes
+- `src/ask_summit/clients/mcp.py` - token cache, discovery, invocation, result normalization
+- `src/ask_summit/agent/` - explicit MCP discovery and invocation graph nodes
+- `scripts/sprint3_acceptance.py` - real local authorization matrix
+- `docs/mcp-demo-script.md` - instructor sequence and remote Playground handoff
+
+### What to look for
+- Unauthenticated discovery is rejected before MCP tools are listed
+- Tool metadata publishes schemas, side effects, errors, and required scopes
+- Agent and operator clients demonstrate least privilege with the same MCP server
+- Inventory update is explicitly rejected instead of merely lacking a write tool
+- Audit rows include identity, outcome, category, and correlation ID but no token
+- The graph trace distinguishes MCP discovery from invocation and from RAG retrieval
+- A regression test forbids a direct Operations client dependency in the agent package

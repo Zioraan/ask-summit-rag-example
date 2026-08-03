@@ -4,11 +4,12 @@ AgentIntent = Literal["rag", "incident", "inventory", "both"]
 AgentRoute = Literal[
     "classify",
     "retrieve",
-    "operations",
+    "mcp_discovery",
+    "mcp_invoke",
     "generate",
     "compose",
-    "operations_answer",
-    "tool_fallback",
+    "mcp_answer",
+    "mcp_fallback",
     "abstain",
     "invalid",
     "complete",
@@ -24,11 +25,12 @@ class AgentState(TypedDict, total=False):
     thread_id: str
     intent: AgentIntent
     route: AgentRoute
-    tool_name: Literal["incident_status", "inventory_lookup"] | None
+    tool_name: Literal["get_incident_status", "inventory_access"] | None
     incident_id: str | None
     inventory_query: str | None
     tool_result: dict[str, Any] | None
     tool_error: dict[str, str] | None
+    mcp_tools: list[str]
     context: list[dict[str, Any]]
     answer: dict[str, Any] | None
     error: str | None

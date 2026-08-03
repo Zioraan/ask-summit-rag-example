@@ -9,5 +9,23 @@ services:
     volumes:
       - ask_summit_qdrant_data:/qdrant/storage
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.0
+    container_name: ask-summit-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Set KEYCLOAK_ADMIN_USERNAME in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
+      MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-http://127.0.0.1:8002/mcp}
+      MCP_AGENT_CLIENT_SECRET: ${MCP_AGENT_CLIENT_SECRET:?Set MCP_AGENT_CLIENT_SECRET in .env}
+      MCP_OPERATOR_CLIENT_SECRET: ${MCP_OPERATOR_CLIENT_SECRET:?Set MCP_OPERATOR_CLIENT_SECRET in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infra/keycloak/ask-summit-realm.json:/opt/keycloak/data/import/ask-summit-realm.json:ro
+      - ask_summit_keycloak_data:/opt/keycloak/data
+
 volumes:
   ask_summit_qdrant_data:
+  ask_summit_keycloak_data:

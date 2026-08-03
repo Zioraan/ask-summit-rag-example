@@ -67,8 +67,27 @@ cli.py ────────────────────────�
 
 POST /agent/query → api/main.py → agent/service.py → compiled graph
                                       ├─ agent/nodes.py → pipeline/rag.py
-                                      ├─ agent/tools.py → operations HTTP client
-                                      │                     → Operations API → SQLite
+                                      ├─ agent/tools.py → OAuth MCP client
+                                      │                     → MCP server → Operations HTTP client
+                                      │                                      → Operations API → SQLite
                                       ├─ SQLite checkpoints
                                       └─ safe SQLite trace index
+```
+
+## Sprint 3 additions
+
+```text
+infra/keycloak/
+└── ask-summit-realm.json       # local OIDC scopes, audience, and clients
+mcps/ask_summit/
+├── contracts.py                # typed MCP results and safe error codes
+├── audit.py                    # token-free SQLite audit records
+├── service.py                  # scope enforcement and Operations delegation
+└── server.py                   # Streamable HTTP + Protected Resource Metadata
+src/ask_summit/clients/mcp.py   # OAuth token cache, discovery, invocation
+scripts/sprint3_acceptance.py   # real local authorization matrix
+docs/
+├── mcp-design.md
+├── mcp-security-contract.md
+└── mcp-demo-script.md
 ```

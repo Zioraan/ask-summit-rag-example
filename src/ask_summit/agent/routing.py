@@ -13,9 +13,9 @@ def route_after_question(
 
 def route_after_classification(
     state: AgentState,
-) -> Literal["retrieve_context", "lookup_operations"]:
-    if state.get("route") == "operations":
-        return "lookup_operations"
+) -> Literal["retrieve_context", "discover_mcp_tools"]:
+    if state.get("route") == "mcp_discovery":
+        return "discover_mcp_tools"
     return "retrieve_context"
 
 
@@ -24,20 +24,30 @@ def route_after_retrieval(
 ) -> Literal[
     "generate_grounded_answer",
     "abstain_without_context",
-    "lookup_operations",
+    "discover_mcp_tools",
 ]:
-    if state.get("route") == "operations":
-        return "lookup_operations"
+    if state.get("route") == "mcp_discovery":
+        return "discover_mcp_tools"
     if state.get("route") == "generate":
         return "generate_grounded_answer"
     return "abstain_without_context"
 
 
-def route_after_operations(
+def route_after_mcp_discovery(
     state: AgentState,
-) -> Literal["answer_from_operations", "compose_combined_answer", "tool_fallback"]:
+) -> Literal["invoke_mcp_tool", "compose_combined_answer", "mcp_fallback"]:
+    if state.get("route") == "mcp_invoke":
+        return "invoke_mcp_tool"
     if state.get("route") == "compose":
         return "compose_combined_answer"
-    if state.get("route") == "operations_answer":
-        return "answer_from_operations"
-    return "tool_fallback"
+    return "mcp_fallback"
+
+
+def route_after_mcp_invocation(
+    state: AgentState,
+) -> Literal["answer_from_mcp", "compose_combined_answer", "mcp_fallback"]:
+    if state.get("route") == "compose":
+        return "compose_combined_answer"
+    if state.get("route") == "mcp_answer":
+        return "answer_from_mcp"
+    return "mcp_fallback"

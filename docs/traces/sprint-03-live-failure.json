@@ -1,0 +1,16 @@
+{
+  "acceptance": "Sprint 3 controlled MCP discovery failure",
+  "question": "What is the status of ASK-2026-1042?",
+  "run_id": "sprint-03-live-failure",
+  "thread_id": "sprint-03-failure-thread",
+  "answer": "MCP tool discovery could not be completed.",
+  "grounded": false,
+  "citation_count": 0,
+  "events": [
+    {"sequence": 0, "node": "receive_question", "route": "classify", "summary": "question_length=36"},
+    {"sequence": 1, "node": "classify_request", "route": "mcp_discovery", "summary": "intent=incident; tool=get_incident_status"},
+    {"sequence": 2, "node": "discover_mcp_tools", "route": "mcp_fallback", "summary": "discovered=[]; error=discovery_error"},
+    {"sequence": 3, "node": "mcp_fallback", "route": "complete", "summary": "grounded=False; citation_count=0"},
+    {"sequence": 4, "node": "graph", "route": "complete", "summary": "execution complete"}
+  ]
+}

@@ -1,27 +1,20 @@
+from functools import lru_cache
 from typing import Any
 
-from ask_summit.clients.operations import OperationsClient
+from ask_summit.clients.mcp import MCPToolGateway
+from mcps.ask_summit.contracts import DiscoveredToolMetadata
 
 
-def get_incident_status(
-    incident_id: str,
-    *,
-    client: OperationsClient | None = None,
-) -> dict[str, Any]:
-    """Read one incident from the live operations source of truth."""
-    incident = (client or OperationsClient()).get_incident(incident_id)
-    return {"kind": "incident", "data": incident.model_dump(mode="json")}
+@lru_cache
+def get_mcp_gateway() -> MCPToolGateway:
+    return MCPToolGateway()
 
 
-def search_inventory(
-    product_query: str,
-    *,
-    client: OperationsClient | None = None,
-) -> dict[str, Any]:
-    """Read matching product quantities from the live operations source of truth."""
-    products = (client or OperationsClient()).search_inventory(product_query)
-    return {
-        "kind": "inventory",
-        "query": product_query,
-        "data": [product.model_dump(mode="json") for product in products],
-    }
+def discover_company_tools() -> list[DiscoveredToolMetadata]:
+    """Load authenticated company tools through MCP discovery."""
+    return get_mcp_gateway().discover_tools()
+
+
+def invoke_company_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Invoke one previously discovered MCP tool; never call Operations directly."""
+    return get_mcp_gateway().invoke_tool(name, arguments)

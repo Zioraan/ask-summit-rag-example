@@ -10,8 +10,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from ask_summit.agent.graph import build_graph
 from ask_summit.agent.service import AgentInputError, run_agent
 from ask_summit.agent.tracing import TraceStore
-from ask_summit.clients.operations import OperationsTimeout
+from ask_summit.clients.mcp import MCPDiscoveryError, MCPTimeout
 from ask_summit.models import Answer, Citation, RetrievedChunk
+from mcps.ask_summit.contracts import DiscoveredToolMetadata
 
 
 def _chunk() -> RetrievedChunk:
@@ -31,6 +32,21 @@ def _chunk() -> RetrievedChunk:
 
 def _trace_store(tmp_path: Path) -> TraceStore:
     return TraceStore(tmp_path / "traces.sqlite3")
+
+
+def _discovered() -> list[DiscoveredToolMetadata]:
+    return [
+        DiscoveredToolMetadata(
+            name="get_incident_status",
+            description="Read incident status",
+            args_schema={"type": "object"},
+        ),
+        DiscoveredToolMetadata(
+            name="inventory_access",
+            description="Read inventory",
+            args_schema={"type": "object"},
+        ),
+    ]
 
 
 def test_supported_question_runs_retrieval_before_generation(tmp_path: Path) -> None:
@@ -127,9 +143,9 @@ def test_blank_question_is_traced_without_retrieval(tmp_path: Path) -> None:
 def test_incident_question_uses_tool_without_rag(tmp_path: Path) -> None:
     graph = build_graph(InMemorySaver())
     store = _trace_store(tmp_path)
-    tool_result = {
-        "kind": "incident",
-        "data": {
+    mcp_response = {
+        "ok": True,
+        "incident": {
             "id": "ASK-2026-1042",
             "status": "ready_for_pickup",
             "updated_at": "2026-10-16T13:28:00Z",
@@ -137,7 +153,8 @@ def test_incident_question_uses_tool_without_rag(tmp_path: Path) -> None:
         },
     }
     with (
-        patch("ask_summit.agent.nodes.get_incident_status", return_value=tool_result),
+        patch("ask_summit.agent.nodes.discover_company_tools", return_value=_discovered()),
+        patch("ask_summit.agent.nodes.invoke_company_tool", return_value=mcp_response),
         patch("ask_summit.agent.nodes.retrieve") as retrieve_mock,
     ):
         result = run_agent(
@@ -154,8 +171,9 @@ def test_incident_question_uses_tool_without_rag(tmp_path: Path) -> None:
     assert [event.node for event in store.list_events("incident-run")] == [
         "receive_question",
         "classify_request",
-        "lookup_operations",
-        "answer_from_operations",
+        "discover_mcp_tools",
+        "invoke_mcp_tool",
+        "answer_from_mcp",
         "graph",
     ]
 
@@ -165,8 +183,8 @@ def test_rag_question_does_not_call_operations(tmp_path: Path) -> None:
     store = _trace_store(tmp_path)
     with (
         patch("ask_summit.agent.nodes.retrieve", return_value=[]),
-        patch("ask_summit.agent.nodes.get_incident_status") as incident_mock,
-        patch("ask_summit.agent.nodes.search_inventory") as inventory_mock,
+        patch("ask_summit.agent.nodes.discover_company_tools") as discovery_mock,
+        patch("ask_summit.agent.nodes.invoke_company_tool") as invocation_mock,
     ):
         run_agent(
             "Does the conference provide childcare?",
@@ -176,8 +194,8 @@ def test_rag_question_does_not_call_operations(tmp_path: Path) -> None:
             trace_store=store,
         )
 
-    incident_mock.assert_not_called()
-    inventory_mock.assert_not_called()
+    discovery_mock.assert_not_called()
+    invocation_mock.assert_not_called()
 
 
 def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
@@ -189,9 +207,9 @@ def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
         citations=[Citation(document=chunk.document_title, section=chunk.section)],
         grounded=True,
     )
-    tool_result = {
-        "kind": "incident",
-        "data": {
+    mcp_response = {
+        "ok": True,
+        "incident": {
             "id": "ASK-2026-1042",
             "status": "ready_for_pickup",
             "updated_at": "2026-10-16T13:28:00Z",
@@ -207,7 +225,8 @@ def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
     with (
         patch("ask_summit.agent.nodes.retrieve", return_value=[chunk]),
         patch("ask_summit.agent.nodes.generate_answer", side_effect=fake_generate),
-        patch("ask_summit.agent.nodes.get_incident_status", return_value=tool_result),
+        patch("ask_summit.agent.nodes.discover_company_tools", return_value=_discovered()),
+        patch("ask_summit.agent.nodes.invoke_company_tool", return_value=mcp_response),
     ):
         result = run_agent(
             "Where do I follow the badge policy for ASK-2026-1042?",
@@ -223,7 +242,8 @@ def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
         "receive_question",
         "classify_request",
         "retrieve_context",
-        "lookup_operations",
+        "discover_mcp_tools",
+        "invoke_mcp_tool",
         "compose_combined_answer",
         "graph",
     ]
@@ -232,9 +252,12 @@ def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
 def test_tool_timeout_uses_explicit_fallback(tmp_path: Path) -> None:
     graph = build_graph(InMemorySaver())
     store = _trace_store(tmp_path)
-    with patch(
-        "ask_summit.agent.nodes.get_incident_status",
-        side_effect=OperationsTimeout("Operations request timed out"),
+    with (
+        patch("ask_summit.agent.nodes.discover_company_tools", return_value=_discovered()),
+        patch(
+            "ask_summit.agent.nodes.invoke_company_tool",
+            side_effect=MCPTimeout("MCP request timed out"),
+        ),
     ):
         result = run_agent(
             "What is the status of ASK-2026-1042?",
@@ -246,7 +269,29 @@ def test_tool_timeout_uses_explicit_fallback(tmp_path: Path) -> None:
 
     assert result.answer.grounded is False
     assert "timed out" in result.answer.answer
-    assert [event.node for event in store.list_events("timeout-run")][-2] == "tool_fallback"
+    assert [event.node for event in store.list_events("timeout-run")][-2] == "mcp_fallback"
+
+
+def test_discovery_failure_uses_explicit_fallback(tmp_path: Path) -> None:
+    graph = build_graph(InMemorySaver())
+    store = _trace_store(tmp_path)
+    with patch(
+        "ask_summit.agent.nodes.discover_company_tools",
+        side_effect=MCPDiscoveryError("connection failed"),
+    ):
+        result = run_agent(
+            "What is the status of ASK-2026-1042?",
+            thread_id="discovery-failure-thread",
+            run_id="discovery-failure-run",
+            graph=graph,
+            trace_store=store,
+        )
+
+    assert result.answer.answer == "MCP tool discovery could not be completed."
+    assert result.answer.grounded is False
+    assert [event.node for event in store.list_events("discovery-failure-run")][-2] == (
+        "mcp_fallback"
+    )
 
 
 def test_checkpoint_history_contains_meaningful_transitions(tmp_path: Path) -> None:
