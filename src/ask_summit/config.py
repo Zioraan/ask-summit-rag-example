@@ -6,7 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str | None = None
@@ -48,6 +52,7 @@ class Settings(BaseSettings):
     )
     mcp_agent_client_id: str = "ask-summit-agent"
     mcp_agent_client_secret: str = Field(default="", repr=False)
+    mcp_operator_client_secret: str = Field(default="", repr=False)
     mcp_agent_scopes: str = "incidents:read inventory:read"
     mcp_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
     mcp_audit_path: Path = Path(".runtime/mcp-audit.sqlite3")

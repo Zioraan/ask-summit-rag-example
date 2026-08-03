@@ -1,6 +1,5 @@
 """Run the local OAuth/MCP authorization matrix without printing credentials."""
 
-from os import getenv
 from uuid import uuid4
 
 from ask_summit.clients.mcp import (
@@ -12,8 +11,8 @@ from ask_summit.config import Settings
 from mcps.ask_summit.audit import MCPAuditStore
 
 
-def _require(name: str) -> str:
-    value = getenv(name, "").strip()
+def _require(name: str, value: str) -> str:
+    value = value.strip()
     if not value:
         raise SystemExit(f"Set {name} before running Sprint 3 acceptance.")
     return value
@@ -24,7 +23,8 @@ def _gateway(settings: Settings) -> MCPToolGateway:
 
 
 def main() -> None:
-    base = Settings(mcp_agent_client_secret=_require("MCP_AGENT_CLIENT_SECRET"))
+    base = Settings()
+    _require("MCP_AGENT_CLIENT_SECRET", base.mcp_agent_client_secret)
     agent = _gateway(base)
     names = [tool.name for tool in agent.discover_tools()]
     assert {
@@ -60,7 +60,10 @@ def main() -> None:
     operator = base.model_copy(
         update={
             "mcp_agent_client_id": "ask-summit-operator",
-            "mcp_agent_client_secret": _require("MCP_OPERATOR_CLIENT_SECRET"),
+            "mcp_agent_client_secret": _require(
+                "MCP_OPERATOR_CLIENT_SECRET",
+                base.mcp_operator_client_secret,
+            ),
             "mcp_agent_scopes": (
                 "incidents:read incidents:create "
                 "incidents:update-status inventory:read"
