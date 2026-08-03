@@ -2,7 +2,7 @@
 
 ## 1. Objective
 
-Deliver three cumulative learning sprints on top of the completed Ask Summit
+Deliver five cumulative learning sprints on top of the completed Ask Summit
 RAG product while preserving `main` as the original product. Each sprint must
 be independently runnable and must inherit all verified behavior from its
 parent branch.
@@ -16,6 +16,8 @@ parent branch.
 | Sprint 1 | `sprint/01-langgraph-agent-base` | `fix/rag-optimization` | Compiled, checkpointed, traceable RAG graph |
 | Sprint 2 | `sprint/02-langgraph-agent-tools` | completed Sprint 1 | Automatic routing to live operational tools |
 | Sprint 3 | `sprint/03-mcp-company-tools` | completed Sprint 2 | OAuth-protected MCP server and MCP-based agent tools |
+| Sprint 4 | `sprint/04-agent-harness` | completed Sprint 3 | Layered guardrails and observable abuse handling |
+| Sprint 5 | `sprint/05-agentic-engineering` | completed Sprint 4 | Consent-based, auditable, bounded memory |
 
 The sprint branches are a chronological learning chain. They must not be
 squashed into, rebased onto, or merged into `main` as part of this saga.
@@ -259,7 +261,39 @@ tools, unauthorized access is rejected, audit logging is present, inventory is
 provably read-only, the LangGraph agent uses MCP exclusively for operations,
 and every inherited RAG and agent evaluation still passes.
 
-## 7. Sprint Completion Checklist
+## 7. Sprint 4 — Agent Harness
+
+- Securely separate system instructions, user input, retrieved evidence, and MCP data.
+- Declare the Ask Summit domain and distinguish in-domain, brief-and-redirect,
+  personal-use, sensitive-data, harmful, and instruction-change requests.
+- Implement more than one guardrail, covering structural, content, and security failures.
+- Reject at least three differently phrased instruction-change attempts.
+- Prevent retrieved or tool text from acting as instructions.
+- Validate typed output and reject prompt, secret, or internal-instruction leakage.
+- Record every block and redirect with a safe failure category and expose aggregate counts.
+- Preserve all inherited RAG and MCP behavior for legitimate requests.
+
+Sprint 4 is complete when the abuse suite, evidence-isolation tests, output
+tests, observability summary, and all inherited tests pass.
+
+## 8. Sprint 5 — Agent Memory and Self-Improvement
+
+- Use an explicit persistent read/write interface; do not append raw history to prompts.
+- Permit only the memorable categories in `docs/agent-memory-design.md` and
+  reject every forbidden category before proposing or writing.
+- Self-evaluate relevant interactions and produce at most one pending proposal.
+- Ask for consent in the same conversation; never write at proposal time.
+- Classify approve, reject, edit, or ambiguous against the pending proposal.
+- Treat ambiguity, silence, or topic change as rejection by default.
+- Audit every proposal and outcome with subject, origin, decision, and timestamp.
+- Consolidate/deduplicate approved memory and enforce a bounded cleanup policy.
+- Demonstrate one approved future-use cycle and one rejected unchanged-memory cycle.
+- Keep core conference facts read-only and prevent user-driven memory poisoning.
+
+Sprint 5 is complete when the full consent lifecycle, audit, cleanup, poisoning
+controls, evidence cycles, and all inherited harness tests pass.
+
+## 9. Sprint Completion Checklist
 
 Before declaring any sprint complete:
 
@@ -274,7 +308,7 @@ Before declaring any sprint complete:
 - Confirm that `.env`, tokens, credentials, and generated private data remain
   ignored by Git.
 
-## 8. Out of Scope for the Saga
+## 10. Out of Scope for the Saga
 
 - Merging sprint implementations back into `main`.
 - Production-scale high availability or autoscaling.

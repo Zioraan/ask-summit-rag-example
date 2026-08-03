@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     knowledge_base_path: Path = Path("data/knowledge-base")
     agent_checkpoint_path: Path = Path(".runtime/agent-checkpoints.sqlite3")
     agent_trace_path: Path = Path(".runtime/agent-traces.sqlite3")
+    guardrail_audit_path: Path = Path(".runtime/guardrail-audit.sqlite3")
     operations_url: str = "http://127.0.0.1:8001"
     operations_timeout_seconds: float = Field(default=4.0, ge=3.0, le=5.0)
     operations_db_path: Path = Path(".runtime/operations.sqlite3")

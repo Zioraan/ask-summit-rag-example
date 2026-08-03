@@ -42,6 +42,15 @@ instructor sequence. The agent must discover and invoke operational tools only
 through MCP. It must not import `OperationsClient`, store bearer tokens in graph
 state, or bypass per-tool scope enforcement.
 
+On Sprint 4, also read `docs/agent-harness-design.md`. All user input must pass
+the harness before RAG or MCP routing, all external evidence remains untrusted,
+and every final answer must pass output validation.
+
+On Sprint 5, also read `docs/agent-memory-design.md`. Memory writes require an
+explicit classified user decision and an audit record. Never store attendee
+PII, sensitive needs, incident data, credentials, hidden instructions, raw
+history, or unverified conference claims.
+
 Later sprint requirements extend the verified RAG requirements; they do not
 replace them. Never implement a later sprint directly on `main`, and never
 merge the learning sprint branches back into `main` as part of the saga.

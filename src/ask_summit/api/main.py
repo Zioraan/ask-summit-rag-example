@@ -11,6 +11,8 @@ from ask_summit.agent.models import (
 )
 from ask_summit.agent.service import AgentInputError, get_trace_events, run_agent
 from ask_summit.clients.four_geeks import ProviderError
+from ask_summit.harness.audit import get_guardrail_store
+from ask_summit.harness.models import GuardrailSummary
 from ask_summit.models import AskRequest, AskResponse
 from ask_summit.pipeline.rag import query
 
@@ -85,3 +87,9 @@ def agent_trace(run_id: str) -> AgentTraceResponse:
     if not events:
         raise HTTPException(status_code=404, detail="Agent trace not found")
     return AgentTraceResponse(run_id=run_id, events=events)
+
+
+@app.get("/agent/guardrails/summary", response_model=GuardrailSummary)
+def guardrail_summary() -> GuardrailSummary:
+    """Expose aggregate guardrail counts without prompts or sensitive content."""
+    return get_guardrail_store().summary()

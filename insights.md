@@ -266,3 +266,25 @@ and invocation through the LangChain MCP adapter.
 - Audit rows include identity, outcome, category, and correlation ID but no token
 - The graph trace distinguishes MCP discovery from invocation and from RAG retrieval
 - A regression test forbids a direct Operations client dependency in the agent package
+
+## Saga Sprint 4 - Agent Harness
+
+### What was implemented
+Added independent structural, content, security, evidence, and output controls
+around the existing LangGraph agent, plus safe SQLite observability for every
+block and redirect.
+
+### Where to find it
+- `src/ask_summit/harness/` - decisions, policy, evidence sanitizer, output validation, audit
+- `src/ask_summit/agent/` - explicit pre-route guardrail and post-answer validation nodes
+- `src/ask_summit/prompts.py` - system/user authority separation and evidence boundaries
+- `tests/harness/` - abuse, isolation, leakage, and observability evaluations
+- `docs/agent-harness-evidence.md` - required cases and live acceptance
+
+### What to look for
+- Injection and personal-use requests never reach retrieval or MCP discovery
+- Harmless general questions get a brief answer and a mandatory Ask Summit redirect
+- Legitimate RAG and MCP requests preserve their previous behavior
+- External instruction-like lines are removed without discarding ordinary facts
+- Output leakage is replaced with a safe answer and separately audited
+- The summary endpoint contains counts, not prompts or sensitive content

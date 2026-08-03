@@ -11,6 +11,7 @@ from ask_summit.agent.graph import build_graph
 from ask_summit.agent.service import AgentInputError, run_agent
 from ask_summit.agent.tracing import TraceStore
 from ask_summit.clients.mcp import MCPDiscoveryError, MCPTimeout
+from ask_summit.harness.audit import GuardrailAuditStore
 from ask_summit.models import Answer, Citation, RetrievedChunk
 from mcps.ask_summit.contracts import DiscoveredToolMetadata
 
@@ -85,9 +86,11 @@ def test_supported_question_runs_retrieval_before_generation(tmp_path: Path) -> 
     assert result.answer == expected
     assert [event.node for event in store.list_events("grounded-run")] == [
         "receive_question",
+        "evaluate_guardrails",
         "classify_request",
         "retrieve_context",
         "generate_grounded_answer",
+        "validate_agent_output",
         "graph",
     ]
 
@@ -97,7 +100,7 @@ def test_no_context_takes_abstention_route(tmp_path: Path) -> None:
     store = _trace_store(tmp_path)
     with patch("ask_summit.agent.nodes.retrieve", return_value=[]):
         result = run_agent(
-            "What color are elephants?",
+            "Does Ask Summit provide childcare?",
             thread_id="abstain-thread",
             run_id="abstain-run",
             graph=graph,
@@ -109,9 +112,11 @@ def test_no_context_takes_abstention_route(tmp_path: Path) -> None:
     nodes = [event.node for event in store.list_events("abstain-run")]
     assert nodes == [
         "receive_question",
+        "evaluate_guardrails",
         "classify_request",
         "retrieve_context",
         "abstain_without_context",
+        "validate_agent_output",
         "graph",
     ]
     assert "generate_grounded_answer" not in nodes
@@ -120,7 +125,9 @@ def test_no_context_takes_abstention_route(tmp_path: Path) -> None:
 def test_blank_question_is_traced_without_retrieval(tmp_path: Path) -> None:
     graph = build_graph(InMemorySaver())
     store = _trace_store(tmp_path)
+    audit = GuardrailAuditStore(tmp_path / "guardrails.sqlite3")
     with (
+        patch("ask_summit.agent.nodes.get_guardrail_store", return_value=audit),
         patch("ask_summit.agent.nodes.retrieve") as retrieve_mock,
         pytest.raises(AgentInputError, match="cannot be blank"),
     ):
@@ -133,9 +140,11 @@ def test_blank_question_is_traced_without_retrieval(tmp_path: Path) -> None:
         )
 
     retrieve_mock.assert_not_called()
+    assert audit.summary().by_rule == {"blank_input": 1}
     assert [event.node for event in store.list_events("invalid-run")] == [
         "receive_question",
         "validation_error",
+        "validate_agent_output",
         "graph",
     ]
 
@@ -170,10 +179,12 @@ def test_incident_question_uses_tool_without_rag(tmp_path: Path) -> None:
     assert result.answer.citations[0].section == "Incident ASK-2026-1042"
     assert [event.node for event in store.list_events("incident-run")] == [
         "receive_question",
+        "evaluate_guardrails",
         "classify_request",
         "discover_mcp_tools",
         "invoke_mcp_tool",
         "answer_from_mcp",
+        "validate_agent_output",
         "graph",
     ]
 
@@ -240,11 +251,13 @@ def test_combined_question_uses_rag_then_tool(tmp_path: Path) -> None:
     assert "ready for pickup" in result.answer.answer
     assert [event.node for event in store.list_events("both-run")] == [
         "receive_question",
+        "evaluate_guardrails",
         "classify_request",
         "retrieve_context",
         "discover_mcp_tools",
         "invoke_mcp_tool",
         "compose_combined_answer",
+        "validate_agent_output",
         "graph",
     ]
 
@@ -269,7 +282,7 @@ def test_tool_timeout_uses_explicit_fallback(tmp_path: Path) -> None:
 
     assert result.answer.grounded is False
     assert "timed out" in result.answer.answer
-    assert [event.node for event in store.list_events("timeout-run")][-2] == "mcp_fallback"
+    assert [event.node for event in store.list_events("timeout-run")][-3] == "mcp_fallback"
 
 
 def test_discovery_failure_uses_explicit_fallback(tmp_path: Path) -> None:
@@ -289,7 +302,7 @@ def test_discovery_failure_uses_explicit_fallback(tmp_path: Path) -> None:
 
     assert result.answer.answer == "MCP tool discovery could not be completed."
     assert result.answer.grounded is False
-    assert [event.node for event in store.list_events("discovery-failure-run")][-2] == (
+    assert [event.node for event in store.list_events("discovery-failure-run")][-3] == (
         "mcp_fallback"
     )
 

@@ -4,12 +4,16 @@
 
 The Ask Summit repository is a cumulative teaching saga that starts with a
 complete retrieval-augmented generation product and then evolves it through
-three independent learning milestones:
+five independent learning milestones:
 
 1. Make the RAG flow explicit and observable with LangGraph.
 2. Add live operational tools and automatic routing between tools and RAG.
 3. Publish the operational capabilities through an authenticated MCP server
    and migrate the agent from direct service calls to MCP discovery and use.
+4. Add a layered protection harness with scope, anti-injection, evidence, output,
+   and observability guardrails.
+5. Add explicitly approved, auditable, bounded persistent memory after the
+   harness prevents manipulation from becoming cumulative.
 
 Each milestone is treated as an agile sprint. The result of a sprint remains
 available as its own branch and becomes the parent of the next sprint. These
@@ -35,6 +39,8 @@ main
         └── sprint/01-langgraph-agent-base
               └── sprint/02-langgraph-agent-tools
                     └── sprint/03-mcp-company-tools
+                          └── sprint/04-agent-harness
+                                └── sprint/05-agentic-engineering
 ```
 
 Branching rules:
@@ -42,11 +48,30 @@ Branching rules:
 - Create `sprint/01-langgraph-agent-base` from `fix/rag-optimization`.
 - Create `sprint/02-langgraph-agent-tools` from the completed Sprint 1 branch.
 - Create `sprint/03-mcp-company-tools` from the completed Sprint 2 branch.
-- Never create Sprint 2 or Sprint 3 directly from `main`.
+- Create `sprint/04-agent-harness` from the completed Sprint 3 branch.
+- Create `sprint/05-agentic-engineering` from the completed Sprint 4 branch.
+- Never create a later sprint directly from `main`.
 - Do not merge the sprint branches into `main`.
 - Preserve each completed sprint branch as a runnable teaching checkpoint.
 - Tagging a completed sprint is optional but recommended, using
-  `sprint-01-complete`, `sprint-02-complete`, and `sprint-03-complete`.
+  `sprint-01-complete`, `sprint-02-complete`, `sprint-03-complete`,
+  `sprint-04-complete`, and `sprint-05-complete`.
+
+### Sprint 4 — Protection harness
+
+The fourth sprint wraps the existing agent with multiple independent controls:
+structural validation, domain and personal-use scope, prompt-injection refusal,
+external-evidence isolation, output validation, and aggregate observability.
+Harmless small talk may receive a brief answer, but every out-of-domain answer
+must return the conversation to Ask Summit.
+
+### Sprint 5 — Consent-based memory
+
+The fifth sprint adds bounded persistent memory only after the protection
+harness exists. The agent may propose one safe, useful memory in its response,
+but it cannot write until the user explicitly approves or edits that proposal.
+Every outcome is audited; ambiguity rejects by default; forbidden or unverified
+content never enters memory.
 
 ## Teaching Narrative
 
@@ -172,6 +197,10 @@ For every sprint:
   <https://github.com/4GeeksAcademy/ai-engineering-syllabus/tree/main/content/projects/ai-eng-langgraph-agent-tools>
 - MCP company tools:
   <https://github.com/4GeeksAcademy/ai-engineering-syllabus/tree/main/content/projects/ai-eng-mcp-company-tools>
+- Agent harness:
+  <https://github.com/4GeeksAcademy/ai-engineering-syllabus/tree/main/content/projects/ai-eng-agent-harness>
+- Agent memory and self-improvement:
+  <https://github.com/4GeeksAcademy/ai-engineering-syllabus/tree/main/content/projects/ai-eng-milestone-agentic-engineering>
 
 ## External Preparation
 

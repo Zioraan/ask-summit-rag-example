@@ -30,6 +30,13 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
         return (
             f"intent={update.get('intent')}; tool={update.get('tool_name') or 'none'}"
         )
+    if node == "evaluate_guardrails":
+        guardrail = update.get("guardrail") or {}
+        return (
+            f"action={guardrail.get('action', 'unknown')}; "
+            f"failure_type={guardrail.get('failure_type') or 'none'}; "
+            f"rule={guardrail.get('rule', 'unknown')}"
+        )
     if node == "discover_mcp_tools":
         tools = update.get("mcp_tools") or []
         error = update.get("tool_error") or {}
@@ -47,11 +54,19 @@ def _safe_summary(node: str, update: dict[str, Any]) -> str:
         "answer_from_mcp",
         "compose_combined_answer",
         "mcp_fallback",
+        "guardrail_block_response",
+        "guardrail_redirect_response",
     }:
         answer = update.get("answer") or {}
         citations = answer.get("citations", []) if isinstance(answer, dict) else []
         grounded = answer.get("grounded") if isinstance(answer, dict) else None
         return f"grounded={grounded}; citation_count={len(citations)}"
+    if node == "validate_agent_output":
+        guardrail = update.get("guardrail") or {}
+        return (
+            f"result={'blocked' if guardrail else 'accepted'}; "
+            f"rule={guardrail.get('rule', 'none') if guardrail else 'none'}"
+        )
     if node == "validation_error":
         return "invalid question handled"
     return "execution complete"

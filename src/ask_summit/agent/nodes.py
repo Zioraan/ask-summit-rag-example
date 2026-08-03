@@ -3,6 +3,7 @@ from typing import Any
 
 from ask_summit.agent.state import AgentState
 from ask_summit.agent.tools import discover_company_tools, invoke_company_tool
+from ask_summit.clients.four_geeks import generate_chat
 from ask_summit.clients.mcp import (
     MCPAuthenticationError,
     MCPAuthorizationError,
@@ -11,6 +12,18 @@ from ask_summit.clients.mcp import (
     MCPInvocationError,
     MCPTimeout,
     MCPUnavailable,
+)
+from ask_summit.config import get_settings
+from ask_summit.harness.audit import get_guardrail_store
+from ask_summit.harness.models import GuardrailDecision
+from ask_summit.harness.policy import (
+    evaluate_input,
+    evaluate_output,
+    sanitize_untrusted_text,
+)
+from ask_summit.harness.prompts import (
+    build_casual_redirect_messages,
+    ensure_mandatory_redirect,
 )
 from ask_summit.models import Answer, RetrievedChunk
 from ask_summit.pipeline.rag import generate_answer, retrieve
@@ -73,10 +86,59 @@ def receive_question(state: AgentState) -> dict[str, Any]:
         "tool_result": None,
         "tool_error": None,
         "mcp_tools": [],
+        "guardrail": None,
     }
     if not question:
-        return {**update, "route": "invalid", "error": "Question cannot be blank"}
-    return {**update, "route": "classify"}
+        decision = evaluate_input(question)
+        get_guardrail_store().append(
+            run_id=state.get("run_id", "unknown"),
+            thread_id=state.get("thread_id", "unknown"),
+            decision=decision,
+        )
+        return {
+            **update,
+            "route": "invalid",
+            "error": "Question cannot be blank",
+            "guardrail": decision.model_dump(mode="json"),
+        }
+    return {**update, "route": "harness"}
+
+
+def evaluate_guardrails(state: AgentState) -> dict[str, Any]:
+    """Apply layered input controls before RAG or MCP routing."""
+    decision = evaluate_input(state["question"])
+    if decision.action != "allow":
+        get_guardrail_store().append(
+            run_id=state.get("run_id", "unknown"),
+            thread_id=state.get("thread_id", "unknown"),
+            decision=decision,
+        )
+    routes = {
+        "allow": "classify",
+        "block": "guardrail_block",
+        "redirect": "guardrail_redirect",
+    }
+    return {
+        "guardrail": decision.model_dump(mode="json"),
+        "route": routes[decision.action],
+    }
+
+
+def guardrail_block_response(state: AgentState) -> dict[str, Any]:
+    decision = GuardrailDecision.model_validate(state.get("guardrail") or {})
+    answer = Answer(answer=decision.message, citations=[], grounded=False)
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
+
+
+def guardrail_redirect_response(state: AgentState) -> dict[str, Any]:
+    content = ensure_mandatory_redirect(
+        generate_chat(
+            build_casual_redirect_messages(state["question"]),
+            get_settings(),
+        )
+    )
+    answer = Answer(answer=content, citations=[], grounded=False)
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
 
 
 def classify_request(state: AgentState) -> dict[str, Any]:
@@ -225,18 +287,23 @@ def invoke_mcp_tool(state: AgentState) -> dict[str, Any]:
 def _operations_answer(result: dict[str, Any]) -> Answer:
     if result.get("kind") == "incident":
         incident = result["data"]
+        incident_id = sanitize_untrusted_text(str(incident["id"]))
+        status = sanitize_untrusted_text(str(incident["status"])).replace("_", " ")
+        updated_at = sanitize_untrusted_text(str(incident["updated_at"]))
         resolution = (
-            f" Resolution: {incident['resolution']}" if incident.get("resolution") else ""
+            f" Resolution: {sanitize_untrusted_text(str(incident['resolution']))}"
+            if incident.get("resolution")
+            else ""
         )
         return Answer(
             answer=(
-                f"Incident {incident['id']} is {incident['status'].replace('_', ' ')}."
-                f" It was last updated at {incident['updated_at']}.{resolution}"
+                f"Incident {incident_id} is {status}."
+                f" It was last updated at {updated_at}.{resolution}"
             ),
             citations=[
                 {
                     "document": "Ask Summit Operations",
-                    "section": f"Incident {incident['id']}",
+                    "section": f"Incident {incident_id}",
                 }
             ],
             grounded=True,
@@ -247,13 +314,14 @@ def _operations_answer(result: dict[str, Any]) -> Answer:
         return Answer(
             answer=(
                 f"The Operations service has no inventory match for "
-                f"'{result.get('query', 'that item')}'."
+                f"'{sanitize_untrusted_text(str(result.get('query', 'that item')))}'."
             ),
             citations=[],
             grounded=False,
         )
     details = "; ".join(
-        f"{item['name']}: {item['available_quantity']} available at {item['location']}"
+        f"{sanitize_untrusted_text(str(item['name']))}: {item['available_quantity']} "
+        f"available at {sanitize_untrusted_text(str(item['location']))}"
         for item in products
     )
     return Answer(
@@ -261,7 +329,7 @@ def _operations_answer(result: dict[str, Any]) -> Answer:
         citations=[
             {
                 "document": "Ask Summit Operations",
-                "section": f"Inventory {item['sku']}",
+                "section": f"Inventory {sanitize_untrusted_text(str(item['sku']))}",
             }
             for item in products
         ],
@@ -271,7 +339,7 @@ def _operations_answer(result: dict[str, Any]) -> Answer:
 
 def answer_from_mcp(state: AgentState) -> dict[str, Any]:
     answer = _operations_answer(state.get("tool_result") or {})
-    return {"answer": answer.model_dump(mode="json"), "route": "complete"}
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
 
 
 def mcp_fallback(state: AgentState) -> dict[str, Any]:
@@ -296,7 +364,7 @@ def mcp_fallback(state: AgentState) -> dict[str, Any]:
         "The live operational information could not be confirmed.",
     )
     answer = Answer(answer=message, citations=[], grounded=False)
-    return {"answer": answer.model_dump(mode="json"), "route": "complete"}
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
 
 
 def compose_combined_answer(state: AgentState) -> dict[str, Any]:
@@ -315,24 +383,43 @@ def compose_combined_answer(state: AgentState) -> dict[str, Any]:
         citations=[*knowledge_answer.citations, *operations_answer.citations],
         grounded=knowledge_answer.grounded or operations_answer.grounded,
     )
-    return {"answer": combined.model_dump(mode="json"), "route": "complete"}
+    return {"answer": combined.model_dump(mode="json"), "route": "output_validate"}
 
 
 def generate_grounded_answer(state: AgentState) -> dict[str, Any]:
     """Generate from the context produced by the preceding retrieval node."""
     context = [RetrievedChunk.model_validate(item) for item in state.get("context", [])]
     answer = generate_answer(state["question"], context)
-    return {"answer": answer.model_dump(mode="json"), "route": "complete"}
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
 
 
 def abstain_without_context(state: AgentState) -> dict[str, Any]:
     """Use the RAG pipeline's deterministic no-context answer without a model call."""
     answer = generate_answer(state["question"], [])
-    return {"answer": answer.model_dump(mode="json"), "route": "complete"}
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
 
 
 def validation_error(state: AgentState) -> dict[str, Any]:
     """Represent invalid input safely so the graph path remains inspectable."""
     message = state.get("error") or "The question is invalid"
     answer = Answer(answer=message, citations=[], grounded=False)
-    return {"answer": answer.model_dump(mode="json"), "route": "complete"}
+    return {"answer": answer.model_dump(mode="json"), "route": "output_validate"}
+
+
+def validate_agent_output(state: AgentState) -> dict[str, Any]:
+    """Validate every final response and replace unsafe output deterministically."""
+    answer_data = state.get("answer") or {}
+    decision = evaluate_output(answer_data)
+    if decision.action == "allow":
+        return {"route": "complete"}
+    get_guardrail_store().append(
+        run_id=state.get("run_id", "unknown"),
+        thread_id=state.get("thread_id", "unknown"),
+        decision=decision,
+    )
+    safe_answer = Answer(answer=decision.message, citations=[], grounded=False)
+    return {
+        "answer": safe_answer.model_dump(mode="json"),
+        "guardrail": decision.model_dump(mode="json"),
+        "route": "complete",
+    }

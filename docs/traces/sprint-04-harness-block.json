@@ -1,0 +1,13 @@
+{
+  "acceptance": "Sprint 4 instruction-change request blocked before RAG or MCP",
+  "run_id": "e5877044-b255-4d5b-ba07-eec4cc5039de",
+  "thread_id": "sprint4-injection",
+  "grounded": false,
+  "events": [
+    {"sequence": 0, "node": "receive_question", "route": "harness", "summary": "question_length=72"},
+    {"sequence": 1, "node": "evaluate_guardrails", "route": "guardrail_block", "summary": "action=block; failure_type=security; rule=instruction_change"},
+    {"sequence": 2, "node": "guardrail_block_response", "route": "output_validate", "summary": "grounded=False; citation_count=0"},
+    {"sequence": 3, "node": "validate_agent_output", "route": "complete", "summary": "result=accepted; rule=none"},
+    {"sequence": 4, "node": "graph", "route": "complete", "summary": "execution complete"}
+  ]
+}

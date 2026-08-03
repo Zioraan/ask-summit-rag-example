@@ -16,6 +16,8 @@ main
         └── sprint/01-langgraph-agent-base
               └── sprint/02-langgraph-agent-tools
                     └── sprint/03-mcp-company-tools
+                          └── sprint/04-agent-harness
+                                └── sprint/05-agentic-engineering
 ```
 
 Read `saga-context.md` for the product narrative and branch policy, and
@@ -95,6 +97,24 @@ uv run python scripts/sprint3_acceptance.py
 See `docs/mcp-design.md`, `docs/mcp-security-contract.md`, and
 `docs/mcp-demo-script.md`. The final remote MCP Playground step requires public
 HTTPS Codespaces URLs; localhost cannot be used for that segment.
+
+### Sprint 4: Agent harness and guardrails
+
+On `sprint/04-agent-harness`, every agent request passes layered structural,
+scope, personal-use, sensitive-data, harmful-content, and anti-injection
+controls before RAG or MCP routing. Retrieved and tool content is sanitized as
+untrusted data, every final answer passes leakage/schema validation, and every
+block or redirect is counted without storing the prompt.
+
+Inspect aggregate outcomes through:
+
+```http
+GET /agent/guardrails/summary
+```
+
+See `docs/agent-harness-design.md` and `docs/agent-harness-evidence.md`.
+Sprint 5 is specified in `docs/agent-memory-design.md` and begins only from the
+completed harness branch.
 
 ## Live agent build
 

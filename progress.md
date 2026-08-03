@@ -70,6 +70,15 @@
 - Real local JWT acceptance: read success, write denial, operator mutation, inventory rejection
 - Saved successful and controlled-failure graph traces; inherited tests remain green
 
+### Saga Sprint 4 - Agent harness
+- Layered structural, content, scope, sensitive-data, harmful, and injection controls
+- Secure system/user/evidence separation and instruction-like external-text removal
+- Brief harmless general answers with mandatory Ask Summit redirection
+- Typed output validation with credential and internal-instruction leakage blocking
+- Token- and prompt-free SQLite guardrail audit with aggregate API summary
+- Live security block, personal-use block, general redirect, and MCP regression acceptance
+- Four injection variants plus inherited RAG, Operations, MCP, and graph coverage
+
 ## Architecture snapshot
 
 Ingestion (`process`) prepares and indexes chunks. Query path (`pipeline`) retrieves
@@ -87,3 +96,7 @@ HTTP client; operational data remains outside the vector index.
 On Sprint 3, the agent reaches Operations only through the authenticated MCP
 server. Keycloak issues scoped tokens; MCP Auth validates them; MCP tools enforce
 least privilege and write token-free audit summaries.
+
+On Sprint 4, the harness surrounds the graph: input controls run before source
+routing, external evidence is isolated, output validation runs after every
+answer path, and only aggregate guardrail outcomes are exposed.

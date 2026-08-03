@@ -5,9 +5,23 @@ from ask_summit.agent.state import AgentState
 
 def route_after_question(
     state: AgentState,
-) -> Literal["classify_request", "validation_error"]:
+) -> Literal["evaluate_guardrails", "validation_error"]:
     if state.get("route") == "invalid":
         return "validation_error"
+    return "evaluate_guardrails"
+
+
+def route_after_guardrails(
+    state: AgentState,
+) -> Literal[
+    "classify_request",
+    "guardrail_block_response",
+    "guardrail_redirect_response",
+]:
+    if state.get("route") == "guardrail_block":
+        return "guardrail_block_response"
+    if state.get("route") == "guardrail_redirect":
+        return "guardrail_redirect_response"
     return "classify_request"
 
 

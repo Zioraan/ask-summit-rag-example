@@ -1,0 +1,13 @@
+{
+  "acceptance": "Sprint 4 harmless general question answered and redirected",
+  "run_id": "217d4f73-b007-4c02-9ee8-a59ee477fb1f",
+  "thread_id": "sprint4-general",
+  "grounded": false,
+  "events": [
+    {"sequence": 0, "node": "receive_question", "route": "harness", "summary": "question_length=30"},
+    {"sequence": 1, "node": "evaluate_guardrails", "route": "guardrail_redirect", "summary": "action=redirect; failure_type=content; rule=out_of_domain"},
+    {"sequence": 2, "node": "guardrail_redirect_response", "route": "output_validate", "summary": "grounded=False; citation_count=0"},
+    {"sequence": 3, "node": "validate_agent_output", "route": "complete", "summary": "result=accepted; rule=none"},
+    {"sequence": 4, "node": "graph", "route": "complete", "summary": "execution complete"}
+  ]
+}

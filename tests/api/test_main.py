@@ -6,6 +6,7 @@ from ask_summit.agent.models import AgentRun, AgentTraceEvent
 from ask_summit.agent.service import AgentInputError
 from ask_summit.api.main import app
 from ask_summit.clients.four_geeks import ProviderError
+from ask_summit.harness.models import GuardrailSummary
 from ask_summit.models import Answer, Citation
 
 client = TestClient(app)
@@ -106,3 +107,19 @@ def test_agent_trace_is_queryable() -> None:
 
     assert response.status_code == 200
     assert response.json()["events"][0]["node"] == "receive_question"
+
+
+def test_guardrail_summary_exposes_aggregate_counts_only() -> None:
+    summary = GuardrailSummary(
+        total=3,
+        by_failure_type={"security": 2, "content": 1},
+        by_action={"block": 2, "redirect": 1},
+        by_rule={"instruction_change": 2, "out_of_domain": 1},
+    )
+    with patch("ask_summit.api.main.get_guardrail_store") as store:
+        store.return_value.summary.return_value = summary
+        response = client.get("/agent/guardrails/summary")
+
+    assert response.status_code == 200
+    assert response.json() == summary.model_dump()
+    assert "question" not in response.text.lower()

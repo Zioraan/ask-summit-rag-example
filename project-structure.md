@@ -91,3 +91,18 @@ docs/
 ├── mcp-security-contract.md
 └── mcp-demo-script.md
 ```
+
+## Sprint 4 additions
+
+```text
+src/ask_summit/harness/
+├── models.py                   # typed guardrail decisions and summaries
+├── policy.py                   # input, evidence, and output controls
+├── prompts.py                  # harmless-general answer and redirect contract
+└── audit.py                    # prompt-free SQLite observability
+docs/
+├── agent-harness-design.md
+├── agent-harness-evidence.md
+└── agent-memory-design.md      # translated Sprint 5 contract
+tests/harness/                  # abuse, isolation, leakage, and audit coverage
+```

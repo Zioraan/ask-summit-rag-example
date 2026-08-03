@@ -2,6 +2,9 @@ from typing import Any, Literal, TypedDict
 
 AgentIntent = Literal["rag", "incident", "inventory", "both"]
 AgentRoute = Literal[
+    "harness",
+    "harness_block",
+    "harness_redirect",
     "classify",
     "retrieve",
     "mcp_discovery",
@@ -12,6 +15,7 @@ AgentRoute = Literal[
     "mcp_fallback",
     "abstain",
     "invalid",
+    "output_validate",
     "complete",
 ]
 
@@ -34,3 +38,4 @@ class AgentState(TypedDict, total=False):
     context: list[dict[str, Any]]
     answer: dict[str, Any] | None
     error: str | None
+    guardrail: dict[str, Any] | None
